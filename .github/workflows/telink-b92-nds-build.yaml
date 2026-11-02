@@ -166,6 +166,11 @@ jobs:
         cd ..
         west build -b tlsr9528a                  -d build_nfc_b92                       zephyr/samples/boards/tlsr9x/st25dv-nfc-tap              -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
 
+    - name: Build B92 samples/boards/tlsr9x/m24sr-nfc-tap
+      run: |
+        cd ..
+        west build -b tlsr9528a                  -d build_nfc_b92_1                     zephyr/samples/boards/tlsr9x/m24sr-nfc-tap               -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
     - name: Collect artifacts
       run: |
         mkdir telink_build_artifacts
@@ -191,6 +196,7 @@ jobs:
         cp ../build_crypto_mbedtls_b92/zephyr/zephyr.bin            telink_build_artifacts/b92_mbedtls.bin
         cp ../build_gpio-kbd-matrix_b92/zephyr/zephyr.bin           telink_build_artifacts/b92_gpio-kbd-matrix.bin
         cp ../build_nfc_b92/zephyr/zephyr.bin                       telink_build_artifacts/b92_nfc.bin
+        cp ../build_nfc_b92_1/zephyr/zephyr.bin                     telink_build_artifacts/b92_nfc1.bin
 
     - name: Publish artifacts
       uses: actions/upload-artifact@v4

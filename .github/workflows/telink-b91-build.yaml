@@ -210,6 +210,14 @@ jobs:
         cp build_b91/zephyr/zephyr.bin           "$GITHUB_WORKSPACE/telink_build_artifacts/b91_nfc.bin"
         rm -rf build_b91
 
+    - name: Build B91 samples/boards/tlsr9x/m24sr-nfc-tap
+      run: |
+        cd ..
+        west build -b tlsr9518adk80d             -d build_b91     zephyr/samples/boards/tlsr9x/m24sr-nfc-tap               -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+        mkdir -p "$GITHUB_WORKSPACE/telink_build_artifacts"
+        cp build_b91/zephyr/zephyr.bin           "$GITHUB_WORKSPACE/telink_build_artifacts/b91_nfc1.bin"
+        rm -rf build_b91
+
     - name: Publish artifacts
       uses: actions/upload-artifact@v4
       with:
