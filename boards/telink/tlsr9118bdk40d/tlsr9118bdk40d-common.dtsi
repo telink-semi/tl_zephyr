@@ -65,6 +65,15 @@
 		isr-port-pin = <14>;
 	};
 
+	m24sr_matter: m24sr {
+		compatible = "m24sr";
+		i2c-bus = <&i2c0>;
+		dis-port = <&gpio0>;
+		dis-port-pin = <13>;
+		gpo-port = <&gpio0>;
+		gpo-port-pin = <14>;
+	};
+
 	chosen {
 		/* zephyr,aux_ram = &sram; */
 		zephyr,sram = &ram_dlm;

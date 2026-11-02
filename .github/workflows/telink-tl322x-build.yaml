@@ -123,6 +123,11 @@ jobs:
         cd ..
         west build -b tl3228x                  -d build_nfc_tl322x                        zephyr/samples/boards/tlsr9x/st25dv-nfc-tap              -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
 
+    - name: Build TL322X samples/boards/tlsr9x/m24sr-nfc-tap
+      run: |
+        cd ..
+        west build -b tl3228x                  -d build_nfc_tl322x_1                      zephyr/samples/boards/tlsr9x/m24sr-nfc-tap               -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
     - name: Collect artifacts
       run: |
         mkdir telink_build_artifacts
@@ -141,6 +146,7 @@ jobs:
         cp ../build_crypto_mbedtls_tl322x/zephyr/zephyr.bin             telink_build_artifacts/tl322x_mbedtls.bin
         cp ../build_ot_echo_client_pm_deep_tl3228x/zephyr/zephyr.bin    telink_build_artifacts/tl322x_ot_echo_client_pm_retention.bin
         cp ../build_nfc_tl322x/zephyr/zephyr.bin                        telink_build_artifacts/tl322x_nfc.bin
+        cp ../build_nfc_tl322x_1/zephyr/zephyr.bin                      telink_build_artifacts/tl322x_nfc1.bin
 
     - name: Publish artifacts
       uses: actions/upload-artifact@v4

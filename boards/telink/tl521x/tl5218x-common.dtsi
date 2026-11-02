@@ -120,6 +120,15 @@
 		isr-port-pin = <1>;
 	};
 
+	m24sr_matter: m24sr {
+		compatible = "m24sr";
+		i2c-bus = <&i2c>;
+		dis-port = <&gpiod>;
+		dis-port-pin = <0>;
+		gpo-port = <&gpiod>;
+		gpo-port-pin = <1>;
+	};
+
 	chosen {
 		zephyr,console = &uart0;
 		zephyr,shell-uart = &uart0;

@@ -131,6 +131,11 @@ jobs:
         cd ..
         west build -b tl5218x                  -d build_nfc_tl521x                        zephyr/samples/boards/tlsr9x/st25dv-nfc-tap              -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
 
+    - name: Build TL521X samples/boards/tlsr9x/m24sr-nfc-tap
+      run: |
+        cd ..
+        west build -b tl5218x                  -d build_nfc_tl521x_1                      zephyr/samples/boards/tlsr9x/m24sr-nfc-tap               -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
     - name: Collect artifacts
       run: |
         mkdir telink_build_artifacts
@@ -149,6 +154,7 @@ jobs:
         cp ../build_crypto_mbedtls_tl521x/zephyr/zephyr.bin             telink_build_artifacts/tl521x_mbedtls.bin
         cp ../build_ot_echo_client_pm_deep_tl5218x/zephyr/zephyr.bin    telink_build_artifacts/tl521x_ot_echo_client_pm_retention.bin
         cp ../build_nfc_tl521x/zephyr/zephyr.bin                        telink_build_artifacts/tl521x_nfc.bin
+        cp ../build_nfc_tl521x_1/zephyr/zephyr.bin                      telink_build_artifacts/tl521x_nfc1.bin
 
     - name: Publish artifacts
       uses: actions/upload-artifact@v4

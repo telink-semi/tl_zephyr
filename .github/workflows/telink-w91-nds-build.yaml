@@ -157,6 +157,11 @@ jobs:
         cd ..
         west build -b tlsr9118bdk40d             -d build_nfc                            zephyr/samples/boards/tlsr9x/st25dv-nfc-tap  -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
 
+    - name: Build W91 samples/boards/tlsr9x/m24sr-nfc-tap
+      run: |
+        cd ..
+        west build -b tlsr9118bdk40d             -d build_nfc_1                          zephyr/samples/boards/tlsr9x/m24sr-nfc-tap   -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
     - name: Collect artifacts
       run: |
         mkdir telink_build_artifacts
@@ -183,6 +188,7 @@ jobs:
         cp ../build_opus/zephyr/zephyr.bin                          telink_build_artifacts/w91_opus.bin
         cp ../build_gpio-kbd-matrix/zephyr/zephyr.bin               telink_build_artifacts/w91_gpio-kbd-matrix.bin
         cp ../build_nfc/zephyr/zephyr.bin                           telink_build_artifacts/w91_nfc.bin
+        cp ../build_nfc_1/zephyr/zephyr.bin                         telink_build_artifacts/w91_nfc1.bin
         cp ../build_blinky_w91/zephyr/n22.bin                       telink_build_artifacts/n22.bin
         cp ../build_opus/zephyr/n22.bin                             telink_build_artifacts/n22_opus.bin
 
