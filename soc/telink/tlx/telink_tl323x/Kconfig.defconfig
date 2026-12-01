@@ -36,6 +36,11 @@ config FLASH
 config FLASH_HAS_EXPLICIT_ERASE
 	default y
 
+# Concurrent BLE + 802.15.4 uses one contiguous 160 KB SRAM region on
+# TL323x. MCUboot keeps the split layout because it needs RAM_ILM_N.
+config SRAM_SIZE
+	default 160 if IEEE802154_TLX_BLE_COEXIST && !MCUBOOT
+
 config STACK_SENTINEL
 	default y
 
