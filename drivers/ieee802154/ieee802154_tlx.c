@@ -29,6 +29,10 @@ LOG_MODULE_REGISTER(LOG_MODULE_NAME);
 
 #include "ieee802154_tlx.h"
 
+#if defined(CONFIG_ZIGBEE_ENABLE)
+#include "zigbee_radio.h"
+#endif
+
 #include "ieee802154_tlx_frame.c"
 
 #include "rf_common.h"
@@ -756,6 +760,11 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_rx_isr(void)
 
 	dma_chn_dis(DMA1);
 
+#if defined(CONFIG_ZIGBEE_ENABLE)
+	bool acked = false;
+	zigbee_rx_handler(tlx->rx_buffer, &acked);
+#endif /* CONFIG_ZIGBEE_ENABLE */
+
 	if (!rf_zigbee_packet_crc_ok(tlx->rx_buffer)) {
 		reason = IEEE802154_RX_FAIL_NOT_RECEIVED;
 		goto error_exit;
@@ -884,6 +893,10 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_tx_isr(void)
 	plic_interrupt_disable(IRQ_SYSTIMER);
 #endif
 #endif
+
+#if defined(CONFIG_ZIGBEE_ENABLE)
+	zigbee_tx_handler();
+#endif /* CONFIG_ZIGBEE_ENABLE */
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 	/* clear 802.15.4 tx sending flag */
@@ -1211,6 +1224,10 @@ static void tlx_iface_init(struct net_if *iface)
 	tlx->iface = iface;
 
 	ieee802154_init(iface);
+
+#if defined(CONFIG_ZIGBEE_ENABLE)
+	zigbee_init(iface);
+#endif /* CONFIG_ZIGBEE_ENABLE */
 }
 
 /* API implementation: get_capabilities */
