@@ -1022,9 +1022,13 @@ static int add_pktinfo(struct net_context *ctx,
 		}
 
 		net_ipv6_addr_copy_raw((uint8_t *)&info.ipi6_addr, ipv6_hdr->dst);
-		info.ipi6_ifindex = ctx->iface;
+		/* Report the interface the packet was received on, not the
+		 * socket's bound interface: a wildcard-bound socket may receive
+		 * on several interfaces, and ctx->iface can be unset (-1).
+		 */
+		info.ipi6_ifindex = (unsigned int)net_if_get_by_iface(net_pkt_iface(pkt));
 
-		ret = insert_pktinfo(msg, IPPROTO_IPV6, IPV6_RECVPKTINFO,
+		ret = insert_pktinfo(msg, IPPROTO_IPV6, IPV6_PKTINFO,
 				     &info, sizeof(info));
 
 		goto out;
