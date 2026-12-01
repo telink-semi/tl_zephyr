@@ -67,6 +67,8 @@ K_SEM_DEFINE(ieee802154_task_ready_sem, 0, 1);
 static volatile uint8_t tl521x_rf_zigbee_tx_is_sending;
 extern bool tlksdk_thd_checkIsInsertTask1(void); /* todo: need to be changed */
 extern uint32_t tlksdk_thd_getInsertTask1PostTick(void);
+/* defined in tlx_bt_init.c: true = RF is in 802.15.4 mode */
+extern volatile bool tlx_rf_802154_mode;
 #endif /*CONFIG_IEEE802154_TL521X_BLE_COEXIST*/
 
 #ifdef CONFIG_OPENTHREAD_FTD
@@ -849,7 +851,7 @@ error_exit:
 		net_pkt_unref(pkt);
 	}
 exit:
-#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
+#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TL521X_OPTIMIZATION
 	if (!shouldPowerDownRFEarly)
 #endif
 	{
