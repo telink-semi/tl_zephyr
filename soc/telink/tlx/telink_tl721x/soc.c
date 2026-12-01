@@ -349,6 +349,10 @@ static int soc_tlx_check_flash(void)
 	flash_capacity_e hw_flash_cap;
 	uint32_t mid;
 
+#if defined(CONFIG_ZIGBEE_ENABLE)
+	drv_flash_check();
+#endif /* CONFIG_ZIGBEE_ENABLE */
+
 	mid = flash_read_mid_with_device_num(SLAVE0);
 	hw_flash_cap = (flash_capacity_e)((mid & FLASH_MID_SIZE_MASK) >> FLASH_MID_SIZE_OFFSET);
 
