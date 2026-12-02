@@ -48,20 +48,20 @@ config IEEE802154_TL521X_DELAY_TRX_ACC
 	  Accuracy of the clock used for scheduling radio delayed operations (delayed transmission
 	  or delayed reception), in ppm.
 
-config IEEE802154_TL521X_BLE_COEXIST
+config IEEE802154_TLX_BLE_COEXIST
 	bool "Share single RF between 802.15.4 and BLE"
 	default n
 	help
 	  Allow the IEEE 802.15.4 radio and BLE controller to share a single
 	  RF front-end by time-division multiplexing on TL521X SoCs.
 
-config IEEE802154_TL521X_OPTIMIZATION
+config IEEE802154_TLX_OPTIMIZATION
 	bool "Optimize 802.15.4 RF performance for TL521X SoCs"
 	default n
 	help
 	  Improve RF performance in IEEE 802.15.4 communication on TL521X SoCs.
 
-config IEEE802154_TL521X_ACTIVE_STAGE_OPTIMIZATION
+config IEEE802154_TLX_ACTIVE_STAGE_OPTIMIZATION
 	bool "Active Stage Optimization"
 	default y
 
