@@ -56,7 +56,7 @@ LOG_MODULE_REGISTER(LOG_MODULE_NAME);
 static const struct device *flash_device = DEVICE_DT_GET(DT_CHOSEN(zephyr_flash_controller));
 #endif /* CONFIG_IEEE802154_TL521X_MAC_FLASH */
 
-#ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 #include "debug_gpio.h"
 K_SEM_DEFINE(ieee802154_task_ready_sem, 0, 1);
 /* define 802.15.4 TX sending status type */
@@ -69,7 +69,7 @@ extern bool tlksdk_thd_checkIsInsertTask1(void); /* todo: need to be changed */
 extern uint32_t tlksdk_thd_getInsertTask1PostTick(void);
 /* defined in tlx_bt_init.c: true = RF is in 802.15.4 mode */
 extern volatile bool tlx_rf_802154_mode;
-#endif /*CONFIG_IEEE802154_TL521X_BLE_COEXIST*/
+#endif /*CONFIG_IEEE802154_TLX_BLE_COEXIST*/
 
 #ifdef CONFIG_OPENTHREAD_FTD
 /* TLX radio source match table structure */
@@ -103,7 +103,7 @@ static struct tl521x_data data = {
 	.mac_keys = &mac_keys,
 };
 
-#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 extern bool isThreadCommissioned;
 volatile bool isFirstCcaBeforeTx = true;
 volatile bool shouldPowerDownRFEarly;
@@ -737,7 +737,7 @@ __GENERIC_SECTION(.ram_code) static void tl521x_rf_rx_isr(void)
 	uint64_t rx_time = 0;
 	enum ieee802154_rx_fail_reason reason = IEEE802154_RX_FAIL_NOT_RECEIVED;
 
-#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 	shouldPowerDownRFEarly = false;
 #endif
 
@@ -781,7 +781,7 @@ __GENERIC_SECTION(.ram_code) static void tl521x_rf_rx_isr(void)
 
 	if (frame.general.type == IEEE802154_FRAME_FCF_TYPE_ACK) {
 		if (tlx->ack_handler_en && (tlx->ack_sn == *frame.sn)) {
-#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 			if (isThreadCommissioned) {
 				if (frame.general.fp_bit == false) {
 					shouldPowerDownRFEarly = true;
@@ -851,7 +851,7 @@ error_exit:
 		net_pkt_unref(pkt);
 	}
 exit:
-#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 	if (!shouldPowerDownRFEarly)
 #endif
 	{
@@ -866,14 +866,14 @@ __GENERIC_SECTION(.ram_code) static void tl521x_rf_tx_isr(void)
 	const struct device *dev = DEVICE_DT_INST_GET(0);
 	struct tl521x_data *tlx = dev->data;
 
-#ifndef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifndef CONFIG_IEEE802154_TLX_BLE_COEXIST
 	plic_interrupt_disable(IRQ_SYSTIMER);
 #endif
 
-#ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 	/* clear 802.15.4 tx sending flag */
 	tl521x_rf_zigbee_tx_is_sending = TL521X_RF_ZIGBEE_TX_IS_IDLE;
-#endif /* CONFIG_IEEE802154_TL521X_BLE_COEXIST */
+#endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
 
 	/* set to rx mode */
 	rf_set_rxmode();
@@ -881,7 +881,7 @@ __GENERIC_SECTION(.ram_code) static void tl521x_rf_tx_isr(void)
 	/* release tx semaphore */
 	k_sem_give(&tlx->tx_wait);
 
-#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 	isFirstCcaBeforeTx = true;
 #endif
 }
@@ -907,7 +907,7 @@ __GENERIC_SECTION(.ram_code) void tl521x_rf_isr(const void *arg)
 
 volatile bool tl521x_rf_zigbee_250K_mode;
 
-#ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 __attribute__((noinline)) void tl521x_init_802154_rf_hw(void)
 {
 	/* Disable 802.15.4 RF interrupt (IRQ_ZB_RT) */
@@ -934,7 +934,7 @@ __attribute__((noinline)) void tl521x_init_802154_rf_hw(void)
 	rf_set_irq_mask(FLD_RF_IRQ_RX | FLD_RF_IRQ_TX);
 	riscv_plic_set_priority(DT_INST_IRQN(0), DT_INST_IRQ(0, priority));
 	riscv_plic_irq_enable(DT_INST_IRQN(0));
-#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 	if (!isThreadCommissioned) {
 #else
 	{
@@ -1005,7 +1005,7 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 		rf_set_irq_mask(FLD_RF_IRQ_RX | FLD_RF_IRQ_TX);
 		riscv_plic_set_priority(DT_INST_IRQN(0), DT_INST_IRQ(0, priority));
 		riscv_plic_irq_enable(DT_INST_IRQN(0));
-#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 		if (!isThreadCommissioned) {
 #else
 		{
@@ -1023,7 +1023,7 @@ ALWAYS_INLINE static int tl521x_stop_radio(struct tl521x_data *tlx)
 {
 	/* check if RF is already stopped */
 	if (tlx->is_started) {
-#ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 		if (!tlksdk_thd_checkIsInsertTask1() && !tlx_rf_802154_mode) {
 			/* LOG_ERR("tlx ble busy"); */
 			k_sem_take(&ieee802154_task_ready_sem, K_FOREVER);
@@ -1032,7 +1032,7 @@ ALWAYS_INLINE static int tl521x_stop_radio(struct tl521x_data *tlx)
 			/* LOG_ERR("tlx ble idle"); */
 		}
 #endif
-#ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 		/* keep RF ISR enable for BLE coexist */
 #else
 		riscv_plic_irq_disable(DT_INST_IRQN(0));
@@ -1105,12 +1105,12 @@ static int tl521x_init(const struct device *dev)
 	k_sem_init(&tlx->tx_wait, 0, 1);
 	k_sem_init(&tlx->ack_wait, 0, 1);
 
-#ifndef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifndef CONFIG_IEEE802154_TLX_BLE_COEXIST
 	/* init IRQs */
 #ifndef CONFIG_DYNAMIC_INTERRUPTS
 	IRQ_CONNECT(DT_INST_IRQN(0), DT_INST_IRQ(0, priority), tl521x_rf_isr, NULL, 0);
 #endif /* not CONFIG_DYNAMIC_INTERRUPTS */
-#endif /* CONFIG_IEEE802154_TL521X_BLE_COEXIST */
+#endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
 
 	/* init data variables */
 	tlx->is_started = false;
@@ -1175,7 +1175,7 @@ static int tl521x_cca(const struct device *dev)
 {
 	ARG_UNUSED(dev);
 
-#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 	if (isFirstCcaBeforeTx && isThreadCommissioned) {
 		isFirstCcaBeforeTx = false;
 		return 0;
@@ -1251,7 +1251,7 @@ static int tl521x_set_txpower(const struct device *dev, int16_t dbm)
 	return 0;
 }
 
-#if defined CONFIG_IEEE802154_TL521X_OPTIMIZATION && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if defined CONFIG_IEEE802154_TLX_OPTIMIZATION && CONFIG_IEEE802154_TLX_OPTIMIZATION
 __GENERIC_SECTION(.ram_code) void stimer_rf_handler(const void *param)
 {
 	(void)param;
@@ -1261,7 +1261,7 @@ __GENERIC_SECTION(.ram_code) void stimer_rf_handler(const void *param)
 }
 #endif
 
-#ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 _attribute_ram_code_ void tl521x_rf_tx_is_sending(void)
 {
 	const struct device *dev = DEVICE_DT_INST_GET(0);
@@ -1275,7 +1275,7 @@ _attribute_ram_code_ void tl521x_rf_tx_is_sending(void)
 		k_sem_give(&tlx->ack_wait);
 	}
 }
-#endif /* CONFIG_IEEE802154_TL521X_BLE_COEXIST */
+#endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
 
 /* API implementation: start */
 RAM_CODE_SECTION_IEEE802154
@@ -1291,7 +1291,7 @@ static int tl521x_stop(const struct device *dev)
 	return tl521x_stop_radio(dev->data);
 }
 
-#if defined CONFIG_IEEE802154_TL521X_OPTIMIZATION && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if defined CONFIG_IEEE802154_TLX_OPTIMIZATION && CONFIG_IEEE802154_TLX_OPTIMIZATION
 RAM_CODE_SECTION_IEEE802154
 static void tl521x_wfi_direct(uint32_t time_ms)
 {
@@ -1327,14 +1327,14 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 		return -ENOTSUP;
 	}
 
-#ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 	/* lock interrupts */
 	unsigned int r = irq_lock();
 
 	tl521x_rf_zigbee_tx_is_sending = TL521X_RF_ZIGBEE_TX_IS_SENDING;
 	/* unlock interrupts */
 	irq_unlock(r);
-#endif /* CONFIG_IEEE802154_TL521X_BLE_COEXIST */
+#endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
 
 	struct ieee802154_frame frame;
 	uint8_t key_id = 0;
@@ -1542,7 +1542,7 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 		}
 	} while (0);
 
-#ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 	/* lock interrupts */
 	r = irq_lock();
 	bool rf_zigbee_tx_is_stopped =
@@ -1559,14 +1559,14 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 		k_sleep(K_MSEC(1 + (unsigned int)(ScanPostTick - stimer_get_tick()) /
 					   SYSTEM_TIMER_TICK_1MS));
 	}
-#endif /* CONFIG_IEEE802154_TL521X_BLE_COEXIST */
+#endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
 
 	if (
-#ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 		status || rf_zigbee_tx_is_stopped
 #else
 		status
-#endif /* CONFIG_IEEE802154_TL521X_BLE_COEXIST */
+#endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
 	) {
 		/* skip 802.15.4 RF TX operation */
 		status = -EIO;
@@ -1597,11 +1597,11 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 	if (tlx->event_handler) {
 		tlx->event_handler(dev, IEEE802154_EVENT_TX_STARTED, (void *)frag);
 	}
-#if defined CONFIG_IEEE802154_TL521X_OPTIMIZATION && CONFIG_IEEE802154_TL521X_OPTIMIZATION
+#if defined CONFIG_IEEE802154_TLX_OPTIMIZATION && CONFIG_IEEE802154_TLX_OPTIMIZATION
 	if (isThreadCommissioned == true) {
 		tl521x_wfi_direct(800);
 	}
-#endif /* CONFIG_IEEE802154_TL521X_OPTIMIZATION */
+#endif /* CONFIG_IEEE802154_TLX_OPTIMIZATION */
 	if (k_sem_take(&tlx->tx_wait, K_MSEC(TL521X_TX_WAIT_TIME_MS)) != 0) {
 		rf_set_rxmode();
 		status = -EIO;
@@ -1611,7 +1611,7 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 			tlx->ack_sn = frag->data[IEEE802154_FRAME_LENGTH_FCF];
 			tlx->ack_handler_en = true;
 		}
-#ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 		/* lock interrupts */
 		r = irq_lock();
 		rf_zigbee_tx_is_stopped =
