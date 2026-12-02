@@ -71,6 +71,7 @@ zephyr_library_sources_ifdef(CONFIG_I2C_STM32_V2
  )
 zephyr_library_sources_ifdef(CONFIG_I2C_TCA954X		i2c_tca954x.c)
 zephyr_library_sources_ifdef(CONFIG_I2C_TELINK_B9X             i2c_b9x.c)
+zephyr_library_sources_ifdef(CONFIG_I2C_TELINK_TL323X  i2c_tl323x.c)
 zephyr_library_sources_ifdef(CONFIG_I2C_TELINK_TL521X  i2c_tl521x.c)
 zephyr_library_sources_ifdef(CONFIG_I2C_TELINK_TLX		i2c_tlx.c)
 zephyr_library_sources_ifdef(CONFIG_I2C_TELINK_W91		i2c_w91.c)
