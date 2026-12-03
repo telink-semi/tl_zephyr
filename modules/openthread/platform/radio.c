@@ -391,6 +391,19 @@ static void radio_set_channel(uint16_t ch)
 }
 
 OT_SED_RAM
+/* Coexistence diagnostics: TX-done pipeline stage counters, printed by zb_pump.
+ * sub/subf : tx_job submissions accepted / k_work_submit_to_queue failures
+ * set      : transmit_message() completions (TX_DONE event posted)
+ * eat      : TX_DONE events consumed by platformRadioProcess()
+ * del      : otPlatRadioTxDone() deliveries to SubMac
+ */
+volatile unsigned int otTxSubmitCnt;
+volatile unsigned int otTxSubmitFailCnt;
+volatile unsigned int otTxRequeueCnt;
+volatile unsigned int otTxDoneSetCnt;
+volatile unsigned int otTxDoneEatCnt;
+volatile unsigned int otTxDoneDelivCnt;
+
 void transmit_message(struct k_work *tx_job)
 {
 	int tx_err;
@@ -487,6 +500,7 @@ void transmit_message(struct k_work *tx_job)
 		break;
 	}
 
+	otTxDoneSetCnt++;
 	set_pending_event(PENDING_EVENT_TX_DONE);
 }
 
@@ -503,6 +517,7 @@ static inline void handle_tx_done(otInstance *aInstance)
 		otPlatRadioTxDone(aInstance, &sTransmitFrame, ack_frame.mLength ? &ack_frame : NULL,
 				  tx_result);
 		ack_frame.mLength = 0;
+		otTxDoneDelivCnt++;
 	}
 }
 
@@ -633,17 +648,35 @@ OT_SED_RAM
 static int run_tx_task(otInstance *aInstance)
 {
 	static K_WORK_DEFINE(tx_job, transmit_message);
+	int rc;
 
 	ARG_UNUSED(aInstance);
 
-	if (!k_work_is_pending(&tx_job)) {
-		sState = OT_RADIO_STATE_TRANSMIT;
+	sState = OT_RADIO_STATE_TRANSMIT;
 
-		k_work_submit_to_queue(&ot_work_q, &tx_job);
-		return 0;
-	} else {
+	otTxSubmitCnt++;
+	rc = k_work_submit_to_queue(&ot_work_q, &tx_job);
+
+	if (rc < 0) {
+		otTxSubmitFailCnt++;
 		return -EBUSY;
 	}
+
+	/*
+	 * Never gate on k_work_is_pending(): transmit_message() posts TX_DONE
+	 * right before returning, so the OT thread can wake up, process the
+	 * TxDone and start the next frame while the work item is still being
+	 * finalized - pending would read true and the frame would be rejected
+	 * after SubMac already entered kStateTransmit. With OT asserts disabled
+	 * (this build) that silently kills all further transmissions.
+	 * rc == 2 means the previous invocation is winding down and the work was
+	 * re-queued; it runs again for the frame now in sTransmitFrame.
+	 */
+	if (rc == 2) {
+		otTxRequeueCnt++;
+	}
+
+	return 0;
 }
 
 OT_SED_RAM
@@ -689,12 +722,24 @@ void platformRadioProcess(otInstance *aInstance)
 
 	if (is_pending_event_set(PENDING_EVENT_TX_DONE)) {
 		reset_pending_event(PENDING_EVENT_TX_DONE);
+		otTxDoneEatCnt++;
 
 		if (sState == OT_RADIO_STATE_TRANSMIT ||
 		    radio_api->get_capabilities(radio_dev) & IEEE802154_HW_SLEEP_TO_TX) {
 			sState = OT_RADIO_STATE_RECEIVE;
-			handle_tx_done(aInstance);
+		} else {
+			/*
+			 * sState was clobbered while the tx was in flight (e.g. an
+			 * otPlatRadioReceive() raced the ot_radio_workq across a
+			 * coexistence suspend/resume). SubMac is still in
+			 * kStateTransmit and must not lose this confirm, otherwise
+			 * it never leaves TX and blocks both OT and Zigbee TX
+			 * forever. Deliver it anyway; drop the stale mirror state.
+			 */
+			printf("radio: recovered dropped TX_DONE, sState=%d\n", (int)sState);
+			sState = OT_RADIO_STATE_RECEIVE;
 		}
+		handle_tx_done(aInstance);
 	}
 
 	if (is_pending_event_set(PENDING_EVENT_SLEEP)) {
@@ -828,7 +873,15 @@ otError otPlatRadioReceive(otInstance *aInstance, uint8_t aChannel)
 	radio_api->set_channel(radio_dev, aChannel);
 	radio_api->set_txpower(radio_dev, get_transmit_power_for_channel(channel));
 	radio_api->start(radio_dev);
-	sState = OT_RADIO_STATE_RECEIVE;
+	/*
+	 * Never clobber the TRANSMIT mirror while a tx_job is in flight: a
+	 * Receive request racing the ot_radio_workq across a coexistence
+	 * suspend/resume must not make platformRadioProcess drop the pending
+	 * TX_DONE confirm. SubMac will call Receive again once the tx is done.
+	 */
+	if (sState != OT_RADIO_STATE_TRANSMIT) {
+		sState = OT_RADIO_STATE_RECEIVE;
+	}
 
 	return OT_ERROR_NONE;
 }
@@ -917,23 +970,31 @@ otRadioState otPlatRadioGetState(otInstance *aInstance)
 OT_SED_RAM
 otError otPlatRadioTransmit(otInstance *aInstance, otRadioFrame *aPacket)
 {
-	otError error = OT_ERROR_INVALID_STATE;
+	otError error = OT_ERROR_NONE;
 
 	ARG_UNUSED(aInstance);
 	ARG_UNUSED(aPacket);
 
 	__ASSERT_NO_MSG(aPacket == &sTransmitFrame);
 
-	enum ieee802154_hw_caps radio_caps;
+	if (sState != OT_RADIO_STATE_RECEIVE) {
+		/*
+		 * sState mirror is stale: coexistence suspend/resume races
+		 * with TX-done processing, and otPlatRadioReceive() must not
+		 * overwrite TRANSMIT by design. OT core always calls
+		 * otPlatRadioReceive() right before transmitting
+		 * (SubMac::BeginTransmit), so the radio really is receiving.
+		 * Never reject the frame: with OT asserts disabled SubMac
+		 * would silently deadlock in kStateTransmit waiting for a
+		 * TxDone that can never arrive. run_tx_task() re-asserts
+		 * sState = TRANSMIT itself.
+		 */
+		printf("radio: tx forced, stale sState=%d\n", (int)sState);
+	}
 
-	radio_caps = radio_api->get_capabilities(radio_dev);
-
-	if (sState == OT_RADIO_STATE_RECEIVE ||
-	    (sState == OT_RADIO_STATE_SLEEP &&
-	     radio_caps & IEEE802154_HW_SLEEP_TO_TX)) {
-		if (run_tx_task(aInstance) == 0) {
-			error = OT_ERROR_NONE;
-		}
+	if (run_tx_task(aInstance) != 0) {
+		printf("radio: tx rejected, tx_job still pending\n");
+		error = OT_ERROR_INVALID_STATE;
 	}
 
 	return error;

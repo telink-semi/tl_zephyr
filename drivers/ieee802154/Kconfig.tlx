@@ -65,6 +65,12 @@ config IEEE802154_TLX_ACTIVE_STAGE_OPTIMIZATION
 	bool "Active Stage Optimization"
 	default y
 
+config ZIGBEE_ENABLE
+	bool "Enable Zigbee control"
+	default n
+	help
+	  Set to enable Zigbee.
+
 if IEEE802154_TLX_MAC_STATIC
 
 config IEEE802154_TLX_MAC4

@@ -225,6 +225,7 @@ void soc_early_init_hook(void)
 
 	/* Stop 32k watchdog */
 	wd_32k_stop();
+	wd_stop();
 
 	/* MCU deep retention wakeUp */
 	int deepRetWakeUp = pm_is_MCU_deepRetentionWakeup();

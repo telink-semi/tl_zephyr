@@ -1552,10 +1552,18 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 	irq_unlock(r);
 
 	/* whether the Bluetooth stack task is IDLE:  0:  idle,  1:  busy */
-	if (ScanPostTick &&
-	    (unsigned int)(ScanPostTick - stimer_get_tick()) < 5 * SYSTEM_TIMER_TICK_1MS) {
-		k_sleep(K_MSEC(1 + (unsigned int)(ScanPostTick - stimer_get_tick()) /
-					   SYSTEM_TIMER_TICK_1MS));
+	if (ScanPostTick) {
+		/*
+		 * Snapshot the free running counter only once. Re-reading it for
+		 * the sleep argument may already be past ScanPostTick, which
+		 * wraps the unsigned difference to ~2^32 ticks (about three
+		 * minutes at 24 MHz) and stalls the in-flight TX.
+		 */
+		uint32_t insert_tick_left = ScanPostTick - stimer_get_tick();
+
+		if (insert_tick_left < 5 * SYSTEM_TIMER_TICK_1MS) {
+			k_sleep(K_MSEC(1 + insert_tick_left / SYSTEM_TIMER_TICK_1MS));
+		}
 	}
 #endif /* CONFIG_IEEE802154_TL521X_BLE_COEXIST */
 

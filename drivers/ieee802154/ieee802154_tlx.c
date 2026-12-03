@@ -22,6 +22,7 @@ LOG_MODULE_REGISTER(LOG_MODULE_NAME);
 #include <zephyr/drivers/interrupt_controller/riscv_plic.h>
 #if defined(CONFIG_NET_L2_OPENTHREAD)
 #include <zephyr/net/openthread.h>
+#include <openthread/thread.h>
 #endif
 
 #include <zephyr/pm/device.h>
@@ -66,6 +67,12 @@ LOG_MODULE_REGISTER(LOG_MODULE_NAME);
 
 static const struct device *flash_device = DEVICE_DT_GET(DT_CHOSEN(zephyr_flash_controller));
 #endif /* CONFIG_IEEE802154_TLX_MAC_FLASH */
+
+#if defined(CONFIG_ZIGBEE_ENABLE)
+/* zigbee_radio.c */
+extern void zigbee_tx_handler(void);
+extern void zigbee_rx_handler(uint8_t *pBuf, bool *acked);
+#endif /* CONFIG_ZIGBEE_ENABLE */
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 #include "debug_gpio.h"
@@ -731,8 +738,9 @@ ALWAYS_INLINE static bool tlx_send_ack(const struct device *dev, struct ieee8021
 			delay_us(CONFIG_IEEE802154_TLX_SET_TXRX_DELAY_US - t1);
 		}
 		rf_tx_pkt(tlx->tx_buffer);
+		unsigned int tickNow = stimer_get_tick();
 		while (!rf_get_irq_status(FLD_RF_IRQ_TX) &&
-		       !clock_time_exceed(stimer_get_tick(), 1000)) {
+		       !clock_time_exceed(tickNow, 1000)) {
 		}
 		rf_clr_irq_status(FLD_RF_IRQ_TX);
 		rf_set_irq_mask(FLD_RF_IRQ_TX);
@@ -743,6 +751,52 @@ ALWAYS_INLINE static bool tlx_send_ack(const struct device *dev, struct ieee8021
 
 	return true;
 }
+
+#if defined(CONFIG_ZIGBEE_ENABLE)
+extern char mac_zb_idle_flag(void);
+#define TLX_ZIGBEE_BUSY() (!mac_zb_idle_flag())
+#else
+#define TLX_ZIGBEE_BUSY() false
+#endif
+
+/*
+ * Coexistence diagnostics (observation only, no influence on arbitration):
+ * how often a Thread radio operation had to be refused because the RF was
+ * still owned by the other side.
+ */
+static volatile uint32_t tlx_coex_blocked_by_zb;
+static volatile uint32_t tlx_coex_blocked_by_tx;
+
+void tlx_coex_stats_get(uint32_t *blocked_by_zb, uint32_t *blocked_by_tx)
+{
+	*blocked_by_zb = tlx_coex_blocked_by_zb;
+	*blocked_by_tx = tlx_coex_blocked_by_tx;
+}
+
+#if defined(CONFIG_ZIGBEE_ENABLE) && defined(CONFIG_NET_L2_OPENTHREAD)
+/*
+ * Zigbee and Thread share the same radio. While Thread has not been started
+ * (OpenThread role is still OT_DEVICE_ROLE_DISABLED) received frames only
+ * belong to Zigbee: delivering them to the net stack would make OpenThread
+ * put the shared radio back to sleep.
+ */
+static bool tlx_thread_is_working(void)
+{
+	static struct openthread_context *ot_ctx;
+	otDeviceRole role;
+
+	if (ot_ctx == NULL) {
+		ot_ctx = openthread_get_default_context();
+	}
+	if ((ot_ctx == NULL) || (ot_ctx->instance == NULL)) {
+		return false;
+	}
+
+	role = otThreadGetDeviceRole(ot_ctx->instance);
+
+	return role != OT_DEVICE_ROLE_DISABLED;
+}
+#endif /* CONFIG_ZIGBEE_ENABLE && CONFIG_NET_L2_OPENTHREAD */
 
 /* RX IRQ handler */
 __GENERIC_SECTION(.ram_code) static void tlx_rf_rx_isr(void)
@@ -762,7 +816,20 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_rx_isr(void)
 
 #if defined(CONFIG_ZIGBEE_ENABLE)
 	bool acked = false;
+
 	zigbee_rx_handler(tlx->rx_buffer, &acked);
+#if defined(CONFIG_NET_L2_OPENTHREAD)
+	/*
+	 * Thread 还没启动时，射频归 Zigbee 独占：Zigbee 处理完直接返回，
+	 * 不再把这帧交给 net stack，避免 OpenThread 收完包后
+	 * otPlatRadioSleep() -> stop() 把共享射频关掉。
+	 */
+	if (!tlx_thread_is_working()) {
+		rf_set_rxmode();
+		dma_chn_en(DMA1);
+		return;
+	}
+#endif /* CONFIG_NET_L2_OPENTHREAD */
 #endif /* CONFIG_ZIGBEE_ENABLE */
 
 	if (!rf_zigbee_packet_crc_ok(tlx->rx_buffer)) {
@@ -896,6 +963,18 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_tx_isr(void)
 
 #if defined(CONFIG_ZIGBEE_ENABLE)
 	zigbee_tx_handler();
+#if defined(CONFIG_NET_L2_OPENTHREAD)
+	/*
+	 * Thread 还没启动时，射频归 Zigbee 独占：Zigbee 处理完直接返回，
+	 * 不再把这帧交给 net stack，避免 OpenThread 收完包后
+	 * otPlatRadioSleep() -> stop() 把共享射频关掉。
+	 */
+	if (!tlx_thread_is_working()) {
+		rf_set_rxmode();
+		dma_chn_en(DMA1);
+		return;
+	}
+#endif /* CONFIG_NET_L2_OPENTHREAD */
 #endif /* CONFIG_ZIGBEE_ENABLE */
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
@@ -982,6 +1061,19 @@ __attribute__((noinline)) void tlx_init_802154_rf_hw(void)
 	}
 }
 
+/*
+ * Seed the channel that tlx_init_802154_rf_hw() restores at every
+ * BLE -> 802.15.4 window. Before OpenThread is started nothing else sets
+ * current_channel, so each window would leave the shared RF on its reset
+ * frequency and the Zigbee stack could not receive.
+ */
+void tlx_prepare_802154_channel(uint16_t channel)
+{
+	struct tlx_data *tlx = DEVICE_DT_INST_GET(0)->data;
+
+	tlx->current_channel = channel;
+}
+
 ALWAYS_INLINE static int tlx_start_radio(struct tlx_data *tlx)
 {
 #if CONFIG_SOC_RISCV_TELINK_TL323X
@@ -1017,6 +1109,7 @@ ALWAYS_INLINE static int tlx_start_radio(struct tlx_data *tlx)
 	tlx_disable_pm(tlx);
 	/* check if RF is already started */
 	if (!tlx->is_started) {
+		LOG_DBG("first start, ch=%u", tlx->current_channel);
 #ifdef CONFIG_DYNAMIC_INTERRUPTS
 		irq_connect_dynamic(DT_INST_IRQN(0), DT_INST_IRQ(0, priority), tlx_rf_isr, NULL, 0);
 #endif /* CONFIG_DYNAMIC_INTERRUPTS */
@@ -1077,6 +1170,19 @@ ALWAYS_INLINE static int tlx_start_radio(struct tlx_data *tlx)
 
 ALWAYS_INLINE static int tlx_stop_radio(struct tlx_data *tlx)
 {
+#ifdef CONFIG_ZIGBEE_ENABLE
+	/*
+	 * Zigbee owns the RF and expects it to stay in RX permanently.
+	 * Another L2 layer sharing the same net_if (e.g. OpenThread's SubMac
+	 * going to sleep) calls stop() and would disable IRQ_ZB_RT. The
+	 * Zigbee stack later puts the RF back into RX mode, but the PLIC line
+	 * stays disabled, so no RF interrupt is ever delivered.
+	 */
+	if (tlx->is_started) {
+		LOG_DBG("stop ignored, Zigbee owns the RF");
+		return 0;
+	}
+#endif
 	/* check if RF is already stopped */
 	if (tlx->is_started) {
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
@@ -1223,6 +1329,8 @@ static void tlx_iface_init(struct net_if *iface)
 	net_if_set_link_addr(iface, mac, IEEE802154_FRAME_LENGTH_ADDR_EXT, NET_LINK_IEEE802154);
 	tlx->iface = iface;
 
+	LOG_DBG("802.15.4 interface initialized");
+
 	ieee802154_init(iface);
 
 #if defined(CONFIG_ZIGBEE_ENABLE)
@@ -1253,6 +1361,21 @@ RAM_CODE_SECTION_IEEE802154
 static int tlx_cca(const struct device *dev)
 {
 	ARG_UNUSED(dev);
+	/*
+	 * Zigbee is not idle (CSMA, TX in flight or waiting for the peer's MAC
+	 * ACK): rf_set_rxmode() below would disturb it, so report the channel as
+	 * busy instead.
+	 *
+	 * Block for one tick before returning: the OpenThread thread is
+	 * cooperative, so only a real sleep lets the lower-priority Zigbee pump
+	 * run and move the MAC state machine towards idle.
+	 */
+	if (TLX_ZIGBEE_BUSY()) {
+		tlx_coex_blocked_by_zb++;
+		LOG_DBG("CCA blocked by Zigbee (%u)", tlx_coex_blocked_by_zb);
+		k_sleep(K_TICKS(1));
+		return -EBUSY;
+	}
 
 #if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 	if (isFirstCcaBeforeTx && isThreadCommissioned) {
@@ -1433,7 +1556,13 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 			    tlx_ieee802154_ie_csl_search(frame.payload, frame.payload_len)) {
 				enc_rounds = 2;
 			} else {
-				LOG_WRN("frame already secured, send directly");
+				/* Hot path: aggregate instead of one UART line per TX. */
+				static uint32_t enc_direct_cnt;
+
+				if ((++enc_direct_cnt % 100) == 1) {
+					LOG_WRN("frame already secured, send directly (cnt=%u)",
+						enc_direct_cnt);
+				}
 				break;
 			}
 		}
@@ -1633,10 +1762,18 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 	irq_unlock(r);
 
 	/* whether the Bluetooth stack task is IDLE:  0:  idle,  1:  busy */
-	if (ScanPostTick &&
-	    (unsigned int)(ScanPostTick - stimer_get_tick()) < 5 * SYSTEM_TIMER_TICK_1MS) {
-		k_sleep(K_MSEC(1 + (unsigned int)(ScanPostTick - stimer_get_tick()) /
-					   SYSTEM_TIMER_TICK_1MS));
+	if (ScanPostTick) {
+		/*
+		 * Snapshot the 24 MHz free running counter only once. Re-reading it
+		 * for the sleep argument may already be past ScanPostTick, which
+		 * wraps the unsigned difference to ~2^32 ticks (~179 s at 24 MHz)
+		 * and stalls the in-flight TX for about three minutes.
+		 */
+		uint32_t insert_tick_left = ScanPostTick - stimer_get_tick();
+
+		if (insert_tick_left < 5 * SYSTEM_TIMER_TICK_1MS) {
+			k_sleep(K_MSEC(1 + insert_tick_left / SYSTEM_TIMER_TICK_1MS));
+		}
 	}
 #endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
 
@@ -1661,7 +1798,24 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 #if CONFIG_SOC_RISCV_TELINK_TL323X && CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
 		rf_rx_performance_mode(RF_RX_HIGH_PERFORMANCE);
 #endif
+		/*
+		 * Radio claim: do not start a TX while another TX is still in
+		 * flight or while Zigbee owns the radio (prepare, TX, ACK wait).
+		 */
+		unsigned int key = irq_lock();
+
+		if (TLX_ZIGBEE_BUSY()) {
+			tlx_coex_blocked_by_zb++;
+			LOG_DBG("TX blocked by Zigbee (%u)", tlx_coex_blocked_by_zb);
+			irq_unlock(key);
+			rf_set_rxmode();
+			/* Let the lower-priority Zigbee pump advance its MAC state. */
+			k_sleep(K_TICKS(1));
+			return -EBUSY;
+		}
+
 		rf_set_txmode();
+		irq_unlock(key);
 
 #if defined(CONFIG_NET_PKT_TXTIME)
 		if (mode == IEEE802154_TX_MODE_TXTIME_CCA) {
@@ -1744,6 +1898,14 @@ static int tlx_ed_scan(const struct device *dev, uint16_t duration, energy_scan_
 {
 	if (!done_cb) {
 		return -EINVAL;
+	}
+	/* Keep the radio in RX while Zigbee is not idle. */
+	if (TLX_ZIGBEE_BUSY()) {
+		tlx_coex_blocked_by_zb++;
+		LOG_DBG("ED scan blocked by Zigbee (%u)", tlx_coex_blocked_by_zb);
+		/* Let the lower-priority Zigbee pump advance its MAC state. */
+		k_sleep(K_TICKS(1));
+		return -EBUSY;
 	}
 	/* duration is in ms (from OpenThread).
 	 * Clamp to a reasonable range: at least ~1 ms, at most 1 second.
