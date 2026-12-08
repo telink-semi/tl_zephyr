@@ -39,3 +39,8 @@ manifest:
       url: https://github.com/telink-semi/tl_m24sr
       revision: 61af83e2a1bf218079729b18525a516117879621
       path: modules/telink/m24sr
+
+    - name: telink_pn532
+      url: https://github.com/telink-semi/tl_pn532
+      revision: main
+      path: modules/telink/pn532
