@@ -65,6 +65,15 @@
 		isr-port-pin = <14>;
 	};
 
+	pn532_matter: pn532 {
+		compatible = "pn532";
+		i2c-bus = <&i2c0>;
+		isr-port = <&gpio0>;
+		isr-port-pin = <14>;
+		rst-port = <&gpio0>;
+		rst-port-pin = <13>;
+	};
+
 	m24sr_matter: m24sr {
 		compatible = "m24sr";
 		i2c-bus = <&i2c0>;

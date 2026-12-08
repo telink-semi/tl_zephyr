@@ -202,18 +202,10 @@ jobs:
         cp build_b91/zephyr/zephyr.bin           "$GITHUB_WORKSPACE/telink_build_artifacts/b91_gpio-kbd-matrix.bin"
         rm -rf build_b91
 
-    - name: Build B91 samples/boards/tlsr9x/st25dv-nfc-tap
+    - name: Build B91 samples/boards/tlsr9x/pn532-nfc-tap
       run: |
         cd ..
-        west build -b tlsr9518adk80d             -d build_b91     zephyr/samples/boards/tlsr9x/st25dv-nfc-tap              -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
-        mkdir -p "$GITHUB_WORKSPACE/telink_build_artifacts"
-        cp build_b91/zephyr/zephyr.bin           "$GITHUB_WORKSPACE/telink_build_artifacts/b91_nfc.bin"
-        rm -rf build_b91
-
-    - name: Build B91 samples/boards/tlsr9x/m24sr-nfc-tap
-      run: |
-        cd ..
-        west build -b tlsr9518adk80d             -d build_b91     zephyr/samples/boards/tlsr9x/m24sr-nfc-tap               -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+        west build -b tlsr9518adk80d             -d build_b91     zephyr/samples/boards/tlsr9x/pn532-nfc-tap               -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
         mkdir -p "$GITHUB_WORKSPACE/telink_build_artifacts"
         cp build_b91/zephyr/zephyr.bin           "$GITHUB_WORKSPACE/telink_build_artifacts/b91_nfc1.bin"
         rm -rf build_b91
