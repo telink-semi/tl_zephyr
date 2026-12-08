@@ -5436,7 +5436,7 @@ West:
   labels:
     - "platform: Telink"
 
-"West project: telink_st25dv":
+"West project: telink_m24sr":
   status: maintained
   maintainers:
     - telink
@@ -5445,7 +5445,16 @@ West:
     - "platform: Telink"
     - "area: NFC"
 
-"West project: telink_m24sr":
+"West project: telink_pn532":
+  status: maintained
+  maintainers:
+    - telink
+  files: []
+  labels:
+    - "platform: Telink"
+    - "area: NFC"
+
+"West project: telink_st25dv":
   status: maintained
   maintainers:
     - telink
