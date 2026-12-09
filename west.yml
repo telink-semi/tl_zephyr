@@ -260,7 +260,7 @@ manifest:
     - name: hal_telink
       remote: telink-semi
       repo-path: hal_telink
-      revision: 8fcecd7ee7d8e0c51ae9aace4ed97363fd215663
+      revision: pull/217/head
       path: modules/hal/telink
       groups:
         - hal
@@ -370,7 +370,7 @@ manifest:
     - name: telink_ble_sdk
       remote: telink-semi
       repo-path: tl_ble_sdk_zephyr
-      revision: 71193c306b699f79fd541d19b98d33a3f92812e6
+      revision: pull/9/head
       path: modules/hal/telink_ble_sdk
       groups:
         - hal
