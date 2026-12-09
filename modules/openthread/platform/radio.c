@@ -391,19 +391,6 @@ static void radio_set_channel(uint16_t ch)
 }
 
 OT_SED_RAM
-/* Coexistence diagnostics: TX-done pipeline stage counters, printed by zb_pump.
- * sub/subf : tx_job submissions accepted / k_work_submit_to_queue failures
- * set      : transmit_message() completions (TX_DONE event posted)
- * eat      : TX_DONE events consumed by platformRadioProcess()
- * del      : otPlatRadioTxDone() deliveries to SubMac
- */
-volatile unsigned int otTxSubmitCnt;
-volatile unsigned int otTxSubmitFailCnt;
-volatile unsigned int otTxRequeueCnt;
-volatile unsigned int otTxDoneSetCnt;
-volatile unsigned int otTxDoneEatCnt;
-volatile unsigned int otTxDoneDelivCnt;
-
 void transmit_message(struct k_work *tx_job)
 {
 	int tx_err;
@@ -500,7 +487,6 @@ void transmit_message(struct k_work *tx_job)
 		break;
 	}
 
-	otTxDoneSetCnt++;
 	set_pending_event(PENDING_EVENT_TX_DONE);
 }
 
@@ -517,7 +503,6 @@ static inline void handle_tx_done(otInstance *aInstance)
 		otPlatRadioTxDone(aInstance, &sTransmitFrame, ack_frame.mLength ? &ack_frame : NULL,
 				  tx_result);
 		ack_frame.mLength = 0;
-		otTxDoneDelivCnt++;
 	}
 }
 
@@ -654,11 +639,9 @@ static int run_tx_task(otInstance *aInstance)
 
 	sState = OT_RADIO_STATE_TRANSMIT;
 
-	otTxSubmitCnt++;
 	rc = k_work_submit_to_queue(&ot_work_q, &tx_job);
 
 	if (rc < 0) {
-		otTxSubmitFailCnt++;
 		return -EBUSY;
 	}
 
@@ -672,9 +655,6 @@ static int run_tx_task(otInstance *aInstance)
 	 * rc == 2 means the previous invocation is winding down and the work was
 	 * re-queued; it runs again for the frame now in sTransmitFrame.
 	 */
-	if (rc == 2) {
-		otTxRequeueCnt++;
-	}
 
 	return 0;
 }
@@ -722,7 +702,6 @@ void platformRadioProcess(otInstance *aInstance)
 
 	if (is_pending_event_set(PENDING_EVENT_TX_DONE)) {
 		reset_pending_event(PENDING_EVENT_TX_DONE);
-		otTxDoneEatCnt++;
 
 		if (sState == OT_RADIO_STATE_TRANSMIT ||
 		    radio_api->get_capabilities(radio_dev) & IEEE802154_HW_SLEEP_TO_TX) {

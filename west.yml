@@ -260,7 +260,7 @@ manifest:
     - name: hal_telink
       remote: telink-semi
       repo-path: hal_telink
-      revision: 3f690235b05f38849cffd35c607d534b1a08397e
+      revision: e18d404c48e5a0506cb2f8153a4702cb2d1dc6a9
       path: modules/hal/telink
       groups:
         - hal
@@ -352,7 +352,7 @@ manifest:
       groups:
         - optional
     - name: openthread
-      revision: 509c9a9b19a84d576b5f7286230ac8a20ac4c11c
+      revision: 253d9af8c0c867e19a7882bf875f8a068a515caf
       path: modules/lib/openthread
     - name: percepio
       path: modules/debug/percepio
