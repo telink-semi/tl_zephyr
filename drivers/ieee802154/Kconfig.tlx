@@ -66,7 +66,7 @@ config IEEE802154_TLX_ACTIVE_STAGE_OPTIMIZATION
 	default y
 
 config ZIGBEE_ENABLE
-	bool "Enable Zigbee control"
+	bool "Zigbee support"
 	default n
 	help
 	  Set to enable Zigbee.
