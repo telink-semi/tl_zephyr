@@ -17,7 +17,7 @@ manifest:
 
     - name: openthread
       url: https://github.com/telink-semi/tl_openthread
-      revision: 542aaab44e1308e1a8a24573dfbd413fade342ee
+      revision: 509c9a9b19a84d576b5f7286230ac8a20ac4c11c
       path: modules/lib/openthread
 
     - name: openthread_telink_lib
