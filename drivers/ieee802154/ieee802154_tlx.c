@@ -7,11 +7,10 @@
 #define DT_DRV_COMPAT telink_tlx_zb
 
 #define LOG_MODULE_NAME ieee802154_tlx
-#if defined(CONFIG_IEEE802154_DRIVER_LOG_LEVEL)
-#define LOG_LEVEL CONFIG_IEEE802154_DRIVER_LOG_LEVEL
-#else
+/* This driver executes in the BLE / 802.15.4 interrupt path. Logging is
+ * compiled out entirely: the RX/TX ISRs and the RF switch callbacks (which run
+ * from the BLE scheduler IRQ) must never block on the console. */
 #define LOG_LEVEL LOG_LEVEL_NONE
-#endif
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(LOG_MODULE_NAME);
@@ -44,6 +43,14 @@ LOG_MODULE_REGISTER(LOG_MODULE_NAME);
 #include "clock.h"
 #include "tlx_bt.h"
 #include "drivers.h"
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
+#include "stack/thread/thd_task.h"
+
+/* 250 kbps: 16 us per symbol, 2 symbols per byte. */
+#define TLX_AIR_TIME_PER_BYTE_US 32
+/* ACK turnaround (192 us) plus an 27-byte ACK frame(1280us). */
+#define TLX_ACK_GUARD_US         1280
+#endif
 
 #if (CONFIG_SOC_RISCV_TELINK_TL323X || CONFIG_SOC_RISCV_TELINK_TL721X) &&                          \
 	CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
@@ -1761,18 +1768,26 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 	/* unlock interrupts */
 	irq_unlock(r);
 
-	/* whether the Bluetooth stack task is IDLE:  0:  idle,  1:  busy */
-	if (ScanPostTick) {
-		/*
-		 * Snapshot the 24 MHz free running counter only once. Re-reading it
-		 * for the sleep argument may already be past ScanPostTick, which
-		 * wraps the unsigned difference to ~2^32 ticks (~179 s at 24 MHz)
-		 * and stalls the in-flight TX for about three minutes.
-		 */
-		uint32_t insert_tick_left = ScanPostTick - stimer_get_tick();
+	/*
+	 * Leave enough room in the current grant window for RF setup, the frame
+	 * itself and the ACK. If it does not fit, skip this window and let the
+	 * SubMac retry in the next one: a TX that the BLE scheduler cuts off
+	 * corrupts BLE traffic and only ends in a wait timeout.
+	 *
+	 * The difference is evaluated as signed because a post tick that has
+	 * already passed wraps the unsigned difference to ~2^32 ticks (~179 s
+	 * at 24 MHz) instead of a negative value.
+	 */
+	if (ScanPostTick && (status == 0)) {
+		int32_t insert_tick_left = (int32_t)(ScanPostTick - stimer_get_tick());
+		int32_t tx_need_tick =
+			(int32_t)((CONFIG_IEEE802154_TLX_SET_TXRX_DELAY_US +
+				   (uint32_t)(frag->len + 7) * TLX_AIR_TIME_PER_BYTE_US +
+				   TLX_ACK_GUARD_US) *
+				  SYSTEM_TIMER_TICK_1US);
 
-		if (insert_tick_left < 5 * SYSTEM_TIMER_TICK_1MS) {
-			k_sleep(K_MSEC(1 + insert_tick_left / SYSTEM_TIMER_TICK_1MS));
+		if (insert_tick_left < tx_need_tick) {
+			return -EBUSY;
 		}
 	}
 #endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
