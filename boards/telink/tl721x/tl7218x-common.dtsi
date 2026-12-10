@@ -125,6 +125,8 @@
 		i2c-bus = <&i2c>;
 		isr-port = <&gpioe>;
 		isr-port-pin = <5>;
+		rst-port = <&gpioe>;
+		rst-port-pin = <4>;
 	};
 
 	m24sr_matter: m24sr {
