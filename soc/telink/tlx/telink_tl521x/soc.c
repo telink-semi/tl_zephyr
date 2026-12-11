@@ -42,6 +42,13 @@ pm_retention_register_recover(void)
 #define CLK_72MHZ  72000000u
 #define CLK_144MHZ 144000000u
 
+/*
+ * Timeout used by pm_set_dvdd() to wait until the DMA channels have drained
+ * before the core voltage changes; the transition is not allowed while a
+ * transfer is in flight (see the pm_set_dvdd() documentation in pm.h).
+ */
+#define DVDD_DMA_TIMEOUT_US 1000
+
 /* MID register flash size */
 #define FLASH_MID_SIZE_OFFSET 16
 #define FLASH_MID_SIZE_MASK   0x00ff0000
@@ -164,23 +171,23 @@ void soc_early_init_hook(void)
 	case CLK_24MHZ:
 		PLL_144M_CCLK_24M_HCLK_24M_PCLK_24M_MSPI_48M;
 		/* 1.0 V core: lower the frequency first, then drop DVDD */
-		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
+		pm_set_dvdd(DIG_VOL_1V_MODE, DVDD_DMA_TIMEOUT_US);
 		break;
 
 	case CLK_48MHZ:
 		PLL_144M_CCLK_48M_HCLK_48M_PCLK_48M_MSPI_48M;
 		/* 1.0 V core: lower the frequency first, then drop DVDD */
-		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
+		pm_set_dvdd(DIG_VOL_1V_MODE, DVDD_DMA_TIMEOUT_US);
 		break;
 
 	case CLK_72MHZ:
 		PLL_144M_CCLK_72M_HCLK_36M_PCLK_36M_MSPI_48M;
 		/* 1.0 V core: lower the frequency first, then drop DVDD */
-		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
+		pm_set_dvdd(DIG_VOL_1V_MODE, DVDD_DMA_TIMEOUT_US);
 		break;
 	case CLK_144MHZ:
 		/* 144 MHz needs the 1.1 V core: raise DVDD before switching the PLL */
-		pm_set_dvdd(DIG_VOL_1V1_MODE, 1000);
+		pm_set_dvdd(DIG_VOL_1V1_MODE, DVDD_DMA_TIMEOUT_US);
 		PLL_144M_CCLK_144M_HCLK_72M_PCLK_72M_MSPI_48M;
 		break;
 	}
@@ -264,23 +271,23 @@ void soc_tlx_restore(void)
 	case CLK_24MHZ:
 		PLL_144M_CCLK_24M_HCLK_24M_PCLK_24M_MSPI_48M;
 		/* 1.0 V core: lower the frequency first, then drop DVDD */
-		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
+		pm_set_dvdd(DIG_VOL_1V_MODE, DVDD_DMA_TIMEOUT_US);
 		break;
 
 	case CLK_48MHZ:
 		PLL_144M_CCLK_48M_HCLK_48M_PCLK_48M_MSPI_48M;
 		/* 1.0 V core: lower the frequency first, then drop DVDD */
-		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
+		pm_set_dvdd(DIG_VOL_1V_MODE, DVDD_DMA_TIMEOUT_US);
 		break;
 
 	case CLK_72MHZ:
 		PLL_144M_CCLK_72M_HCLK_36M_PCLK_36M_MSPI_48M;
 		/* 1.0 V core: lower the frequency first, then drop DVDD */
-		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
+		pm_set_dvdd(DIG_VOL_1V_MODE, DVDD_DMA_TIMEOUT_US);
 		break;
 	case CLK_144MHZ:
 		/* 144 MHz needs the 1.1 V core: raise DVDD before switching the PLL */
-		pm_set_dvdd(DIG_VOL_1V1_MODE, 1000);
+		pm_set_dvdd(DIG_VOL_1V1_MODE, DVDD_DMA_TIMEOUT_US);
 		PLL_144M_CCLK_144M_HCLK_72M_PCLK_72M_MSPI_48M;
 		break;
 	}
