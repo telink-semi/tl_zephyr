@@ -1,0 +1,46 @@
+# Copyright (c) 2026 Telink Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+# Shared by both Telink SoC families. The SoC Kconfig generator sources the
+# Kconfig file of every family directory in every build, so this file is
+# included from soc/telink/tlx/Kconfig and must not be included a second time
+# from soc/telink/tlsr/Kconfig: a choice may only be defined once.
+
+if SOC_FAMILY_TELINK_TLSR || SOC_FAMILY_TELINK_TLX
+
+choice TELINK_UNIQUE_ID_SOURCE
+	prompt "Source of the 16-byte device unique identifier"
+	default TELINK_UNIQUE_ID_SOURCE_CHIP_ID if SOC_RISCV_TELINK_B9X
+	default TELINK_UNIQUE_ID_SOURCE_CHIP_ID if SOC_RISCV_TELINK_TL521X
+	default TELINK_UNIQUE_ID_SOURCE_IEEE_MAC if SOC_RISCV_TELINK_TL323X
+	default TELINK_UNIQUE_ID_SOURCE_CHIP_ID
+	help
+	  Select where the 16-byte device unique identifier comes from. It is used
+	  to decrypt the DAC private key during secure programming and is exposed
+	  through the chip ID characteristic, and MCUboot prints it on the console
+	  when the UART RX pin is pulled low at reset, so the factory tool must be
+	  given exactly the same 16 bytes for the device.
+
+	  The default follows the per-family convention agreed with the SoC team:
+	  chip ID on B92 and TL521X, IEEE address on TL323X, whose eFuse chip ID
+	  area has no valid value. Other TLX parts keep the chip ID default and can
+	  be switched to the IEEE address if needed.
+
+config TELINK_UNIQUE_ID_SOURCE_CHIP_ID
+	bool "eFuse chip ID (16 bytes)"
+	help
+	  Read the 16-byte chip ID from eFuse with efuse_get_chip_id(). Default on
+	  B92 and TL521X. The interface exists on B92 and on TL321X/TL323X/TL521X;
+	  on the other parts soc_telink_unique_id_get() reports an error.
+
+config TELINK_UNIQUE_ID_SOURCE_IEEE_MAC
+	bool "eFuse IEEE address (8 bytes) + 8 bytes of 0x00"
+	depends on SOC_RISCV_TELINK_TL321X || SOC_RISCV_TELINK_TL323X || SOC_RISCV_TELINK_TL521X
+	help
+	  Read the 8-byte IEEE address from eFuse with efuse_get_ieee_addr() and
+	  pad the upper 8 bytes with 0x00. Default on TL323X; only the parts that
+	  provide efuse_get_ieee_addr() can select it.
+
+endchoice
+
+endif # SOC_FAMILY_TELINK_TLSR || SOC_FAMILY_TELINK_TLX

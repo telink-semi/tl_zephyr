@@ -9,9 +9,10 @@
 #include <bootutil/bootutil_log.h>
 #include <zephyr/sys/crc.h>
 
-#include "efuse.h"
 #include "gpio.h"
 #include <zephyr/dt-bindings/pinctrl/tl323x-pinctrl.h>
+
+#include "telink_unique_id.h"
 
 BOOT_LOG_MODULE_REGISTER(telink_tlx_mcuboot);
 
@@ -30,6 +31,20 @@ void print_buffer(uint8_t *buffer, size_t size)
 {
 	for (size_t i = 0; i < size; i++) {
 		printk("%c", buffer[i]);
+	}
+}
+
+/*
+ * MCUboot is built with the nano cbprintf package, which ignores the field
+ * width and the zero padding of "%02x"; print the two nibbles explicitly so
+ * that every byte stays two hexadecimal characters wide.
+ */
+static void print_hex(const uint8_t *buf, size_t len)
+{
+	static const char digits[] = "0123456789abcdef";
+
+	for (size_t i = 0; i < len; i++) {
+		printk("%c%c", digits[buf[i] >> 4], digits[buf[i] & 0x0f]);
 	}
 }
 
@@ -68,14 +83,10 @@ static bool telink_tlx_mcu_boot_startup(void)
 	}
 
 	if (show_chip_id) {
-		extern drv_api_status_e efuse_get_ieee_addr(unsigned char *chip_id_buff);
-		uint8_t chip_id[21] = {0};
-		uint8_t ieee_addr[8] = {0};
+		uint8_t chip_id[21] = { 0 };
 
-		if (efuse_get_ieee_addr(ieee_addr) == DRV_API_SUCCESS) {
-
-			memcpy(chip_id + 2, ieee_addr, 8);
-			uint16_t chip_id_crc = crc16_itu_t(0, chip_id + 2, 16);
+		if (soc_telink_unique_id_get(chip_id + 2, TELINK_UNIQUE_ID_LEN) == 0) {
+			uint16_t chip_id_crc = crc16_itu_t(0, chip_id + 2, TELINK_UNIQUE_ID_LEN);
 
 			chip_id[0] = 0xaa;
 			chip_id[1] = 0x12;
@@ -83,6 +94,9 @@ static bool telink_tlx_mcu_boot_startup(void)
 			chip_id[19] = chip_id_crc >> 8;
 			chip_id[20] = 0x55;
 			print_buffer(chip_id, sizeof(chip_id));
+			printk("\nCHIP_ID:");
+			print_hex(chip_id, sizeof(chip_id));
+			printk("\n");
 		} else {
 			BOOT_LOG_ERR("chip id read error");
 		}
