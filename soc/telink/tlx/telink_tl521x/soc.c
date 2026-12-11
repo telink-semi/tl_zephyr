@@ -133,7 +133,7 @@ void soc_early_init_hook(void)
 
 	/* note: used to configure pmos switching time, adjusted by user. */
 #if CONFIG_SOC_PMOS_SWITCH_TIME_CTL
-	pm_set_peak_btr_current(PEAK_BTR_TRIM_004);
+	pm_set_peak_btr_current(PEAK_BTR_TRIM_007);
 #endif /*CONFIG_SOC_PMOS_SWITCH_TIME_CTL*/
 
 	/* Only need for lighting to switch from zigbee to matter */
@@ -236,7 +236,7 @@ void soc_tlx_restore(void)
 
 	/* note: used to configure pmos switching time, adjusted by user. */
 #if CONFIG_SOC_PMOS_SWITCH_TIME_CTL
-	pm_set_peak_btr_current(PEAK_BTR_TRIM_004);
+	pm_set_peak_btr_current(PEAK_BTR_TRIM_007);
 #endif /*CONFIG_SOC_PMOS_SWITCH_TIME_CTL*/
 
 #if CONFIG_PM
