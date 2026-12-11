@@ -174,14 +174,17 @@ void soc_early_init_hook(void)
 		PLL_144M_CCLK_72M_HCLK_36M_PCLK_36M_MSPI_48M;
 		break;
 	case CLK_144MHZ:
-		/* pm_set_dig_ldo(DIG_VOL_1V1_MODE, 1000); */
+		/* 144 MHz needs the 1.1 V core: raise DVDD before switching the PLL */
+		pm_set_dvdd(DIG_VOL_1V1_MODE, 1000);
 		PLL_144M_CCLK_144M_HCLK_72M_PCLK_72M_MSPI_48M;
 		break;
 	}
 
 	/* Init Machine Timer source clock: 32 KHz RC */
 	clock_32k_init(CLK_32K_RC);
+#if !defined(CONFIG_MCUBOOT)
 	clock_cal_32k_rc();
+#endif
 
 	/* ske is not enabled by default */
 	extern void ske_dig_en(void);
@@ -266,7 +269,8 @@ void soc_tlx_restore(void)
 		PLL_144M_CCLK_72M_HCLK_36M_PCLK_36M_MSPI_48M;
 		break;
 	case CLK_144MHZ:
-		/* pm_set_dig_ldo(DIG_VOL_1V1_MODE, 1000); */
+		/* 144 MHz needs the 1.1 V core: raise DVDD before switching the PLL */
+		pm_set_dvdd(DIG_VOL_1V1_MODE, 1000);
 		PLL_144M_CCLK_144M_HCLK_72M_PCLK_72M_MSPI_48M;
 		break;
 	}
