@@ -34,7 +34,7 @@ int main(void)
 		return result;
 	}
 	pn532_set_callback(&pn532_dev, nfc_on_event, NULL);
-	LOG_INF("nfc device mailbox data loopback...\n");
+	LOG_INF("nfc device mailbox data loopback...");
 	for (;;) {
 		k_sleep(K_FOREVER);
 	}
