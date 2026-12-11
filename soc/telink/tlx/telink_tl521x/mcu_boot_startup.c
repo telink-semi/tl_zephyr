@@ -9,9 +9,10 @@
 #include <bootutil/bootutil_log.h>
 #include <zephyr/sys/crc.h>
 
-#include "efuse.h"
 #include "gpio.h"
 #include <zephyr/dt-bindings/pinctrl/tl521x-pinctrl.h>
+
+#include "telink_unique_id.h"
 
 BOOT_LOG_MODULE_REGISTER(telink_tlx_mcuboot);
 
@@ -68,12 +69,9 @@ static bool telink_tlx_mcu_boot_startup(void)
 
 	if (show_chip_id) {
 		uint8_t chip_id[21] = { 0 };
-		uint8_t ieee_addr[8] = { 0 };
 
-		if (efuse_get_ieee_addr(ieee_addr) == DRV_API_SUCCESS) {
-
-			memcpy(chip_id + 2, ieee_addr, 8);
-			uint16_t chip_id_crc = crc16_itu_t(0, chip_id + 2, 16);
+		if (soc_telink_unique_id_get(chip_id + 2, TELINK_UNIQUE_ID_LEN) == 0) {
+			uint16_t chip_id_crc = crc16_itu_t(0, chip_id + 2, TELINK_UNIQUE_ID_LEN);
 
 			chip_id[0] = 0xaa;
 			chip_id[1] = 0x12;
