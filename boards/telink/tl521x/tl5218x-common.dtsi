@@ -143,7 +143,7 @@
 };
 
 &cpu0 {
-	clock-frequency = <72000000>;
+	clock-frequency = <144000000>;
 };
 
 &ram_ilm {
