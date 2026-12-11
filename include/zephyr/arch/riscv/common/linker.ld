@@ -180,9 +180,11 @@ SECTIONS
 
 		__text_region_start = .;
 
+#if !(defined(CONFIG_MCUBOOT) && defined(CONFIG_BOOT_TELINK_PARALLEL_VERIFY))
 		*(.text)
 		*(".text.*")
 		*(.gnu.linkonce.t.*)
+#endif
 #include <zephyr/linker/kobject-text.ld>
 	} GROUP_LINK_IN(ROMABLE_REGION)
 
@@ -199,12 +201,14 @@ SECTIONS
     SECTION_PROLOGUE(_RODATA_SECTION_NAME,,)
 	{
 		 . = ALIGN(4);
+#if !(defined(CONFIG_MCUBOOT) && defined(CONFIG_BOOT_TELINK_PARALLEL_VERIFY))
 		 *(.srodata)
 		 *(".srodata.*")
 		 *(.rodata)
 		 *(".rodata.*")
 		 *(.gnu.linkonce.r.*)
 		 *(.sdata2 .sdata2.* .gnu.linkonce.s2.*)
+#endif
 
 /* Located in generated directory. This file is populated by the
  * zephyr_linker_sources() Cmake function.
