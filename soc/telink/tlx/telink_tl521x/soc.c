@@ -163,15 +163,20 @@ void soc_early_init_hook(void)
 	switch (cclk) {
 	case CLK_24MHZ:
 		PLL_144M_CCLK_24M_HCLK_24M_PCLK_24M_MSPI_48M;
+		/* 1.0 V core: lower the frequency first, then drop DVDD */
+		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
 		break;
 
 	case CLK_48MHZ:
 		PLL_144M_CCLK_48M_HCLK_48M_PCLK_48M_MSPI_48M;
+		/* 1.0 V core: lower the frequency first, then drop DVDD */
+		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
 		break;
 
 	case CLK_72MHZ:
-		/* pm_set_dig_ldo(DIG_VOL_1V1_MODE, 1000); */
 		PLL_144M_CCLK_72M_HCLK_36M_PCLK_36M_MSPI_48M;
+		/* 1.0 V core: lower the frequency first, then drop DVDD */
+		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
 		break;
 	case CLK_144MHZ:
 		/* 144 MHz needs the 1.1 V core: raise DVDD before switching the PLL */
@@ -258,15 +263,20 @@ void soc_tlx_restore(void)
 	switch (cclk) {
 	case CLK_24MHZ:
 		PLL_144M_CCLK_24M_HCLK_24M_PCLK_24M_MSPI_48M;
+		/* 1.0 V core: lower the frequency first, then drop DVDD */
+		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
 		break;
 
 	case CLK_48MHZ:
 		PLL_144M_CCLK_48M_HCLK_48M_PCLK_48M_MSPI_48M;
+		/* 1.0 V core: lower the frequency first, then drop DVDD */
+		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
 		break;
 
 	case CLK_72MHZ:
-		/* pm_set_dig_ldo(DIG_VOL_1V1_MODE, 1000); */
 		PLL_144M_CCLK_72M_HCLK_36M_PCLK_36M_MSPI_48M;
+		/* 1.0 V core: lower the frequency first, then drop DVDD */
+		pm_set_dvdd(DIG_VOL_1V_MODE, 1000);
 		break;
 	case CLK_144MHZ:
 		/* 144 MHz needs the 1.1 V core: raise DVDD before switching the PLL */
