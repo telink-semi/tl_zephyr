@@ -283,10 +283,17 @@ config HWINFO_TELINK_B9X
 config HWINFO_TELINK_TLX
 	bool "Telink TLx device ID"
 	default y
-	depends on SOC_RISCV_TELINK_TL321X || SOC_RISCV_TELINK_TL323X || \
+	depends on SOC_RISCV_TELINK_TL321X || \
 		SOC_RISCV_TELINK_TL721X
 	help
 	  Enable Telink Tlx hwinfo driver.
+
+config HWINFO_TELINK_TL323X
+	bool "Telink TL323x device ID"
+	default y
+	depends on SOC_RISCV_TELINK_TL323X
+	help
+	  Enable Telink TL323x hwinfo driver.
 
 config HWINFO_TELINK_TL521X
 	bool "Telink TL521x device ID"
