@@ -5,6 +5,7 @@
  */
 
 #include "clock.h"
+#include "reg_include/uart_reg.h"
 #include <zephyr/device.h>
 #include <zephyr/drivers/uart.h>
 #include <zephyr/drivers/pinctrl.h>
@@ -40,11 +41,11 @@ struct __packed uart_tl5x_t {
 	uint8_t ctrl1;
 	uint8_t ctrl2;
 	uint8_t ctrl3;
-	uint8_t rxtimeoutL;
-	uint8_t rxtimeoutH;
-	uint8_t bufcnt;
-	uint8_t status;
-	uint8_t txrx_status;
+	uint8_t rx_timeout0;
+	uint8_t rx_timeout1;
+	uint8_t buf_cnt;
+	uint8_t status0;
+	uint8_t status1;
 	uint8_t state;
 };
 
@@ -68,81 +69,26 @@ struct uart_tl5x_config {
 	bool hw_flow_control;
 };
 
-/* clk_div register enums */
+/*
+ * The UART register layout and bit fields are provided by the SoC register
+ * header (reg_include/uart_reg.h). Only the field bit offsets that are not
+ * part of that header are defined here.
+ */
 enum {
-	FLD_UART_CLK_DIV_EN = BIT(15),
-};
-
-/* ctrl0 register enums */
-enum {
-	FLD_UART_BPWC_O = BIT_RNG(0, 3),
-	FLD_UART_RX_DMA_EN = BIT(4),
-	FLD_UART_TX_DMA_EN = BIT(5),
-	FLD_UART_RX_IRQ_EN = BIT(6),
-	FLD_UART_TX_IRQ_EN = BIT(7),
-};
-
-/* ctrl1 register enums */
-enum {
-	FLD_UART_TX_CTS_POLARITY = BIT(0),
-	FLD_UART_TX_CTS_ENABLE = BIT(1),
-	FLD_UART_PARITY_ENABLE = BIT(2),
-	FLD_UART_PARITY_POLARITY = BIT(3),
-	FLD_UART_STOP_SEL = BIT_RNG(4, 5),
-};
-
-/* ctrl2 register enums */
-enum {
-	FLD_UART_RTS_TRIQ_LEV = BIT_RNG(0, 3),
-	FLD_UART_RTS_POLARITY = BIT(4),
-	FLD_UART_RTS_MANUAL_M = BIT(6),
-	FLD_UART_RTS_EN = BIT(7),
-};
-
-/* ctrl3 register enums */
-enum {
-	FLD_UART_RX_IRQ_TRIQ_LEV_OFFSET = 0,
-	FLD_UART_TX_IRQ_TRIQ_LEV_OFFSET = 4,
-	FLD_UART_RX_IRQ_TRIQ_LEV = BIT_RNG(0, 3),
-	FLD_UART_TX_IRQ_TRIQ_LEV = BIT_RNG(4, 7),
-};
-
-/* rxtimeoutH register enums */
-enum {
-	FLD_UART_MASK_RX_IRQ = BIT(4),
-	FLD_UART_MASK_TX_IRQ = BIT(6),
-	FLD_UART_MASK_ERR_IRQ = BIT(7),
-};
-
-/* bufcnt register enums */
-enum {
+	FLD_UART_RX_IRQ_TRIG_LEV_OFFSET = 0,
+	FLD_UART_TX_IRQ_TRIG_LEV_OFFSET = 4,
 	FLD_UART_RX_BUF_CNT_OFFSET = 0,
 	FLD_UART_TX_BUF_CNT_OFFSET = 4,
-	FLD_UART_RX_BUF_CNT = BIT_RNG(0, 3),
-	FLD_UART_TX_BUF_CNT = BIT_RNG(4, 7),
-};
-
-/* status register enums */
-enum {
-	FLD_UART_IRQ_O = BIT(3),
-	FLD_UART_RX_ERR_FLAG = BIT(7),
-};
-
-/* txrx_status register enums */
-enum {
-	FLD_UART_TXDONE_IRQ = BIT(0),
-	FLD_UART_TX_BUF_IRQ = BIT(1),
-	FLD_UART_RX_BUF_IRQ = BIT(3),
 };
 
 static inline uint8_t uart_tl5x_get_tx_bufcnt(volatile struct uart_tl5x_t *uart)
 {
-	return (uart->bufcnt & FLD_UART_TX_BUF_CNT) >> FLD_UART_TX_BUF_CNT_OFFSET;
+	return (uart->buf_cnt & FLD_UART_TX_BUF_CNT) >> FLD_UART_TX_BUF_CNT_OFFSET;
 }
 
 static inline uint8_t uart_tl5x_get_rx_bufcnt(volatile struct uart_tl5x_t *uart)
 {
-	return (uart->bufcnt & FLD_UART_RX_BUF_CNT) >> FLD_UART_RX_BUF_CNT_OFFSET;
+	return (uart->buf_cnt & FLD_UART_RX_BUF_CNT) >> FLD_UART_RX_BUF_CNT_OFFSET;
 }
 
 static uint8_t uart_tl5x_is_prime(uint32_t n)
@@ -225,24 +171,24 @@ static void uart_tl5x_cal_div_and_bwpc(uint32_t baudrate, uint32_t pclk, uint16_
 static void uart_tl5x_init(volatile struct uart_tl5x_t *uart, uint16_t divider, uint8_t bwpc,
 			   uint8_t parity, uint8_t stop_bit)
 {
-	uart->ctrl0 = ((uart->ctrl0 & (~FLD_UART_BPWC_O)) | bwpc);
+	uart->ctrl0 = ((uart->ctrl0 & (~FLD_UART_BPWC)) | bwpc);
 
 	divider = divider | FLD_UART_CLK_DIV_EN;
 	uart->clk_div = divider;
 
 	if (parity) {
-		uart->ctrl1 |= FLD_UART_PARITY_ENABLE;
+		uart->ctrl1 |= FLD_UART_CTRL1_PARITY_EN;
 
 		if (parity == UART_PARITY_EVEN) {
-			uart->ctrl1 &= (~FLD_UART_PARITY_POLARITY);
+			uart->ctrl1 &= (~FLD_UART_CTRL1_PARITY_POLARITY);
 		} else if (parity == UART_PARITY_ODD) {
-			uart->ctrl1 |= FLD_UART_PARITY_POLARITY;
+			uart->ctrl1 |= FLD_UART_CTRL1_PARITY_POLARITY;
 		}
 	} else {
-		uart->ctrl1 &= (~FLD_UART_PARITY_ENABLE);
+		uart->ctrl1 &= (~FLD_UART_CTRL1_PARITY_EN);
 	}
 
-	uart->ctrl1 &= (~FLD_UART_STOP_SEL);
+	uart->ctrl1 &= (~FLD_UART_CTRL1_STOP_BIT);
 	uart->ctrl1 |= stop_bit;
 }
 
@@ -299,13 +245,13 @@ static int uart_tl5x_configure(const struct device *dev, const struct uart_confi
 	uart_tl5x_init(uart, divider, bwpc, parity, stop_bits);
 
 	if (cfg->flow_ctrl == UART_CFG_FLOW_CTRL_RTS_CTS) {
-		uart->ctrl1 |= FLD_UART_TX_CTS_ENABLE | FLD_UART_TX_CTS_POLARITY;
-		uart->ctrl2 |= FLD_UART_RTS_EN | FLD_UART_RTS_POLARITY;
-		uart->ctrl2 &= (~(FLD_UART_RTS_MANUAL_M | FLD_UART_RTS_TRIQ_LEV));
+		uart->ctrl1 |= FLD_UART_CTRL1_CTS_EN | FLD_UART_CTRL1_CTS_SELECT;
+		uart->ctrl2 |= FLD_UART_CTRL2_RTS_EN | FLD_UART_CTRL2_RTS_PARITY;
+		uart->ctrl2 &= (~(FLD_UART_CTRL2_RTS_MANUAL_EN | FLD_UART_CTRL2_RTS_TRIG_LVL));
 		uart->ctrl2 |= ARRAY_SIZE(uart->data_buf) - 1;
 	} else {
-		uart->ctrl1 &= (~FLD_UART_TX_CTS_ENABLE);
-		uart->ctrl2 &= (~FLD_UART_RTS_EN);
+		uart->ctrl1 &= (~FLD_UART_CTRL1_CTS_EN);
+		uart->ctrl2 &= (~FLD_UART_CTRL2_RTS_EN);
 	}
 
 	data->cfg = *cfg;
@@ -337,7 +283,7 @@ static int uart_tl5x_driver_init(const struct device *dev)
 		return status;
 	}
 
-	uart->txrx_status |= FLD_UART_RX_BUF_IRQ | FLD_UART_TX_BUF_IRQ;
+	uart->status1 |= FLD_UART_RX_BUF_IRQ | FLD_UART_TX_BUF_IRQ;
 	data->rx_byte_index = 0;
 	data->tx_byte_index = 0;
 
@@ -350,14 +296,14 @@ static int uart_tl5x_driver_init(const struct device *dev)
 	data->cfg.data_bits = UART_CFG_DATA_BITS_8;
 
 	if (cfg->hw_flow_control) {
-		uart->ctrl1 |= FLD_UART_TX_CTS_ENABLE | FLD_UART_TX_CTS_POLARITY;
-		uart->ctrl2 |= FLD_UART_RTS_EN | FLD_UART_RTS_POLARITY;
-		uart->ctrl2 &= (~(FLD_UART_RTS_MANUAL_M | FLD_UART_RTS_TRIQ_LEV));
+		uart->ctrl1 |= FLD_UART_CTRL1_CTS_EN | FLD_UART_CTRL1_CTS_SELECT;
+		uart->ctrl2 |= FLD_UART_CTRL2_RTS_EN | FLD_UART_CTRL2_RTS_PARITY;
+		uart->ctrl2 &= (~(FLD_UART_CTRL2_RTS_MANUAL_EN | FLD_UART_CTRL2_RTS_TRIG_LVL));
 		uart->ctrl2 |= ARRAY_SIZE(uart->data_buf) - 1;
 		data->cfg.flow_ctrl = UART_CFG_FLOW_CTRL_RTS_CTS;
 	} else {
-		uart->ctrl1 &= (~FLD_UART_TX_CTS_ENABLE);
-		uart->ctrl2 &= (~FLD_UART_RTS_EN);
+		uart->ctrl1 &= (~FLD_UART_CTRL1_CTS_EN);
+		uart->ctrl2 &= (~FLD_UART_CTRL2_RTS_EN);
 		data->cfg.flow_ctrl = UART_CFG_FLOW_CTRL_NONE;
 	}
 
@@ -379,7 +325,7 @@ static void uart_tl5x_poll_out(const struct device *dev, uint8_t c)
 	uart->data_buf[data->tx_byte_index] = c;
 	data->tx_byte_index = (data->tx_byte_index + 1) % ARRAY_SIZE(uart->data_buf);
 
-	while (!(uart->txrx_status & FLD_UART_TXDONE_IRQ)) {
+	while (!(uart->status1 & FLD_UART_TX_DONE)) {
 	}
 }
 
@@ -402,7 +348,7 @@ static int uart_tl5x_err_check(const struct device *dev)
 {
 	volatile struct uart_tl5x_t *uart = GET_UART(dev);
 
-	return ((uart->status & FLD_UART_RX_ERR_FLAG) != 0) ? 1 : 0;
+	return ((uart->status0 & FLD_UART_RX_ERR_FLAG) != 0) ? 1 : 0;
 }
 
 #ifdef CONFIG_UART_INTERRUPT_DRIVEN
@@ -455,16 +401,16 @@ static void uart_tl5x_irq_tx_enable(const struct device *dev)
 	volatile struct uart_tl5x_t *uart = GET_UART(dev);
 
 	uart->ctrl3 =
-		(uart->ctrl3 & (~FLD_UART_TX_IRQ_TRIQ_LEV)) | BIT(FLD_UART_TX_IRQ_TRIQ_LEV_OFFSET);
+		(uart->ctrl3 & (~FLD_UART_TX_IRQ_TRIG_LEV)) | BIT(FLD_UART_TX_IRQ_TRIG_LEV_OFFSET);
 
-	uart->rxtimeoutH |= FLD_UART_MASK_TX_IRQ;
+	uart->rx_timeout1 |= FLD_UART_MASK_TXDONE_IRQ;
 }
 
 static void uart_tl5x_irq_tx_disable(const struct device *dev)
 {
 	volatile struct uart_tl5x_t *uart = GET_UART(dev);
 
-	uart->rxtimeoutH &= ~FLD_UART_MASK_TX_IRQ;
+	uart->rx_timeout1 &= ~FLD_UART_MASK_TXDONE_IRQ;
 }
 
 static int uart_tl5x_irq_tx_ready(const struct device *dev)
@@ -472,7 +418,7 @@ static int uart_tl5x_irq_tx_ready(const struct device *dev)
 	volatile struct uart_tl5x_t *uart = GET_UART(dev);
 
 	return ((uart_tl5x_get_tx_bufcnt(uart) < UART_TX_BUF_CNT) &&
-		((uart->rxtimeoutH & FLD_UART_MASK_TX_IRQ) != 0))
+		((uart->rx_timeout1 & FLD_UART_MASK_TXDONE_IRQ) != 0))
 		       ? 1
 		       : 0;
 }
@@ -489,16 +435,16 @@ static void uart_tl5x_irq_rx_enable(const struct device *dev)
 	volatile struct uart_tl5x_t *uart = GET_UART(dev);
 
 	uart->ctrl3 =
-		(uart->ctrl3 & (~FLD_UART_RX_IRQ_TRIQ_LEV)) | BIT(FLD_UART_RX_IRQ_TRIQ_LEV_OFFSET);
+		(uart->ctrl3 & (~FLD_UART_RX_IRQ_TRIG_LEV)) | BIT(FLD_UART_RX_IRQ_TRIG_LEV_OFFSET);
 
-	uart->rxtimeoutH |= FLD_UART_MASK_RX_IRQ;
+	uart->rx_timeout1 |= FLD_UART_MASK_RXDONE_IRQ;
 }
 
 static void uart_tl5x_irq_rx_disable(const struct device *dev)
 {
 	volatile struct uart_tl5x_t *uart = GET_UART(dev);
 
-	uart->rxtimeoutH &= ~FLD_UART_MASK_RX_IRQ;
+	uart->rx_timeout1 &= ~FLD_UART_MASK_RXDONE_IRQ;
 }
 
 static int uart_tl5x_irq_rx_ready(const struct device *dev)
@@ -512,21 +458,21 @@ static void uart_tl5x_irq_err_enable(const struct device *dev)
 {
 	volatile struct uart_tl5x_t *uart = GET_UART(dev);
 
-	uart->rxtimeoutH |= FLD_UART_MASK_ERR_IRQ;
+	uart->rx_timeout1 |= FLD_UART_MASK_ERR_IRQ;
 }
 
 static void uart_tl5x_irq_err_disable(const struct device *dev)
 {
 	volatile struct uart_tl5x_t *uart = GET_UART(dev);
 
-	uart->rxtimeoutH &= ~FLD_UART_MASK_ERR_IRQ;
+	uart->rx_timeout1 &= ~FLD_UART_MASK_ERR_IRQ;
 }
 
 static int uart_tl5x_irq_is_pending(const struct device *dev)
 {
 	volatile struct uart_tl5x_t *uart = GET_UART(dev);
 
-	return ((uart->status & FLD_UART_IRQ_O) != 0) ? 1 : 0;
+	return ((uart->status0 & FLD_UART_IRQ_FLAG) != 0) ? 1 : 0;
 }
 
 static int uart_tl5x_irq_update(const struct device *dev)
