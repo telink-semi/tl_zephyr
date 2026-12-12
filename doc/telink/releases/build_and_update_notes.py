@@ -146,7 +146,7 @@ class TelinkBuildManager:
             ("tl5218x", "sensor/sht3xd"),
             ("tl5218x", "drivers/adc/adc_dt"),
             ("tl5218x", "net/sockets/echo_client"),
-            # TL323X, TL721X, TL322X: builds are included in the support matrix
+            # TL523X, TL323X, TL721X, TL322X: builds are included in the support matrix
             # and resource usage tables, but are NOT marked as tested (✅) in
             # this release. They will appear as 🟡 (Supported but Untested) if
             # they compile successfully, or · (Untested) if the build fails.
@@ -203,6 +203,7 @@ class TelinkBuildManager:
             "tl3238x_retention": "TL323X",
             "tl7218x": "TL721X",
             "tl7218x_retention": "TL721X",
+            "tl5238x": "TL523X",
             "tlsr9118bdk40d": "TLSR9118BDK40D",
             "tlsr9118bdk40d_v1": "TLSR9118BDK40D",
             "tlsr9518adk80d": "TLSR951X",
@@ -220,6 +221,7 @@ class TelinkBuildManager:
             ("tl5218x", "TL521X"),
             ("tl3238x", "TL323X"),
             ("tl7218x", "TL721X"),
+            ("tl5238x", "TL523X"),
             ("tlsr9118bdk40d", "TLSR9118BDK40D"),
         ]
 
@@ -412,6 +414,20 @@ class TelinkBuildManager:
                         "-DCONFIG_SOC_SERIES_RISCV_TELINK_TL521X_NON_RETENTION_RAM_CODE=y",
                     ],
                 ),
+            ]
+        )
+
+        # -------------------------- TL523X --------------------------
+        # Only the samples that currently build for TL523X are listed; the other
+        # Telink samples are not ported to TL523X yet. The retention board is
+        # not built.
+        builds.extend(
+            [
+                ("tl5238x", "blinky", "samples/basic/blinky", []),
+                ("tl5238x", "button", "samples/basic/button", []),
+                ("tl5238x", "hello_world", "samples/hello_world", []),
+                ("tl5238x", "hwinfo", "tests/drivers/hwinfo/api", []),
+                ("tl5238x", "flash", "tests/drivers/flash/common", []),
             ]
         )
 
@@ -751,7 +767,7 @@ class TelinkBuildManager:
             "- **Supported but untested (🟡):** All other build targets listed in the table"
         )
         lines.append(
-            "  (TL323X, TL721X, TL322X, and legacy platforms) compile successfully but have"
+            "  (TL523X, TL323X, TL721X, TL322X, and legacy platforms) compile successfully but have"
         )
         lines.append("  not been functionally validated in this release. Use with caution.")
         lines.append(
@@ -778,6 +794,10 @@ class TelinkBuildManager:
         success_count = 0
         fail_count = 0
 
+        # Boards that are not warning-clean yet: build them without
+        # -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y.
+        no_werror_boards = {"tl5238x"}
+
         for board, sample_name, source, extra_args in self.board_builds:
             build_dir_name = f"build_{board}_{sample_name}"
             build_dir = self.release_dir / build_dir_name
@@ -790,6 +810,12 @@ class TelinkBuildManager:
             print(f"  Building {board} {sample_name}...")
             print(f"  Source: {source}")
 
+            base_args = (
+                []
+                if base_board_name in no_werror_boards
+                else ["-DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y"]
+            )
+
             cmd = [
                 "west",
                 "build",
@@ -799,8 +825,7 @@ class TelinkBuildManager:
                 str(build_dir),
                 source,
                 "--",
-                "-DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y",
-            ] + extra_args
+            ] + base_args + extra_args
 
             print(f"  Command: {' '.join(cmd)}")
 
@@ -1015,6 +1040,7 @@ class TelinkBuildManager:
         resource_usage_lines.append("| tl5218x | TL521X |")
         resource_usage_lines.append("| tl3238x | TL323X |")
         resource_usage_lines.append("| tl7218x | TL721X |")
+        resource_usage_lines.append("| tl5238x | TL523X |")
         resource_usage_lines.append("| tlsr9118bdk40d | TLSR9118BDK40D |")
         resource_usage_lines.append("")
         resource_usage_lines.append("---")
