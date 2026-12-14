@@ -21,7 +21,7 @@ extern "C" {
  * @brief Read the 16-byte device unique identifier from eFuse.
  *
  * The source is selected at build time with the TELINK_UNIQUE_ID_SOURCE Kconfig
- * choice (soc/telink/common/Kconfig.telink_unique_id):
+ * choice (soc/telink/common/Kconfig.telink):
  *
  * - CHIP_ID:  the 16 bytes stored in the eFuse chip ID area. Default on B92
  *             and TL521X.
