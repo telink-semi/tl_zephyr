@@ -9,8 +9,10 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/devicetree/fixed-partitions.h>
 #include <zephyr/irq.h>
+#include <zephyr/drivers/uart.h>
 
 #include <clock.h>
+#include "stimer.h"
 
 #if (CONFIG_DUAL_MODE == CONFIG_ACTION_DUAL_MODE || \
 	CONFIG_DUAL_MODE == CONFIG_AUTO_SWITCH_DUAL_MODE)
@@ -167,6 +169,23 @@ void mcuboot_status_change(mcuboot_status_type_t status)
 		void *boot_app = (void *)app_start_addr;
 
 		irq_lock();
+		/*
+		 * The console may still be shifting out the last byte of the boot
+		 * log ("Jumping to the first image slot"); resetting the clock tree
+		 * here corrupts that byte. Wait for the transmitter to drain.
+		 */
+		const struct device *const console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
+
+		if (device_is_ready(console)) {
+			while (uart_irq_tx_complete(console) == 0) {
+			}
+			/*
+			 * tx_complete() only covers the FIFO; leave one byte time
+			 * (about 87 us at 115200 baud) for the shifter. delay_us()
+			 * follows the current clock, so any CPU frequency works.
+			 */
+			delay_us(100);
+		}
 		clock_set_all_clock_to_default();
 		wd_32k_feed();
 		((void (*)(void))boot_app)();

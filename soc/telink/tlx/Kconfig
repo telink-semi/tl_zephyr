@@ -1,6 +1,10 @@
 # Copyright (c) 2026 Telink Semiconductor
 # SPDX-License-Identifier: Apache-2.0
 
+# Options shared with the TLSR family (B9x), sourced outside the family guard
+# below. See the file for the details.
+rsource "../common/Kconfig.telink"
+
 if SOC_FAMILY_TELINK_TLX
 
 # Family-level retention flag: series retention options select it,

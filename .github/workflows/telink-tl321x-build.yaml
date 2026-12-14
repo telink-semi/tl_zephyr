@@ -145,7 +145,7 @@ jobs:
     - name: Build TL321X bootloader/mcuboot/boot - chip id
       run: |
         cd ..
-        west build -b tl3218x     -d build_mcuboot_chip_id_tl321x             bootloader/mcuboot/boot/zephyr                -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y -DCONFIG_LOG_DEFAULT_LEVEL=3 -DCONFIG_TELINK_TLX_MCUBOOT_STARTUP=y
+        west build -b tl3218x     -d build_mcuboot_chip_id_tl321x             bootloader/mcuboot/boot/zephyr                -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y -DCONFIG_LOG_DEFAULT_LEVEL=3 -DCONFIG_TELINK_MCUBOOT_STARTUP=y -DCONFIG_BOOT_BANNER=n -DCONFIG_PRINTK=y
 
     - name: Build TL321x_ml3m samples/basic/button
       run: |
