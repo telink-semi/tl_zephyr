@@ -1,0 +1,55 @@
+# Copyright (c) 2026 Telink Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+# Shared by both Telink SoC families. Sourced once, from soc/telink/tlx/Kconfig,
+# next to Kconfig.telink_unique_id.
+
+if SOC_FAMILY_TELINK_TLSR || SOC_FAMILY_TELINK_TLX
+
+if BOOTLOADER_MCUBOOT || MCUBOOT
+
+config TELINK_MCUBOOT_STARTUP
+	bool "Telink MCUboot startup handler"
+	depends on MCUBOOT && (SOC_RISCV_TELINK_B9X || SOC_FAMILY_TELINK_TLX)
+	select CRC
+	select UART_DRV_CMD
+	default y
+	help
+	  Run Telink vendor code before the MCUboot main process.
+
+	  When the console UART RX pin is pulled low at reset, the handler prints
+	  the eFuse device ID (the chip ID on B92 and TL521X, the IEEE address on
+	  TL323X, selected with TELINK_UNIQUE_ID_SOURCE) so that the factory tool
+	  can read it without a debugger.
+
+config TELINK_B9X_MCUBOOT_STARTUP
+	bool "Telink B9x MCUboot startup handler (deprecated)"
+	depends on MCUBOOT && SOC_RISCV_TELINK_B9X
+	select CRC
+	select UART_DRV_CMD
+	default TELINK_MCUBOOT_STARTUP
+	help
+	  Deprecated: use TELINK_MCUBOOT_STARTUP instead.
+
+	  This per-family option only exists so that existing configurations keep
+	  working. It follows TELINK_MCUBOOT_STARTUP unless it is set explicitly,
+	  and it will be removed once every user has migrated: the long term plan
+	  is to have TELINK_MCUBOOT_STARTUP replace it for all Telink SoCs.
+
+config TELINK_TLX_MCUBOOT_STARTUP
+	bool "Telink TLx MCUboot startup handler (deprecated)"
+	depends on MCUBOOT && SOC_FAMILY_TELINK_TLX
+	select CRC
+	select UART_DRV_CMD
+	default TELINK_MCUBOOT_STARTUP
+	help
+	  Deprecated: use TELINK_MCUBOOT_STARTUP instead.
+
+	  This per-family option only exists so that existing configurations keep
+	  working. It follows TELINK_MCUBOOT_STARTUP unless it is set explicitly,
+	  and it will be removed once every user has migrated: the long term plan
+	  is to have TELINK_MCUBOOT_STARTUP replace it for all Telink SoCs.
+
+endif # BOOTLOADER_MCUBOOT || MCUBOOT
+
+endif # SOC_FAMILY_TELINK_TLSR || SOC_FAMILY_TELINK_TLX

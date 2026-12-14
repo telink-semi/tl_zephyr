@@ -4,6 +4,7 @@
 # The eFuse unique ID source is shared with the TLSR family (B9x), so it is
 # sourced outside the family guard below. See the file for the details.
 rsource "../common/Kconfig.telink_unique_id"
+rsource "../common/Kconfig.mcuboot_startup"
 
 if SOC_FAMILY_TELINK_TLX
 
