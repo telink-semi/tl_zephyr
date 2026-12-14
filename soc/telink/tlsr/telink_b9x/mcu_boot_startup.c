@@ -9,6 +9,11 @@
 #include <bootutil/bootutil_log.h>
 #include <zephyr/sys/crc.h>
 
+#include "gpio.h"
+#if CONFIG_SOC_RISCV_TELINK_B92
+#include <zephyr/dt-bindings/pinctrl/b92-pinctrl.h>
+#endif
+
 #include "telink_unique_id.h"
 
 BOOT_LOG_MODULE_REGISTER(telink_b9x_mcuboot);
@@ -24,7 +29,7 @@ void __wrap_main(void)
 	}
 }
 
-static void print_buffer(const uint8_t *buf, size_t len)
+static __maybe_unused void print_buffer(const uint8_t *buf, size_t len)
 {
 	for (size_t i = 0; i < len; i++) {
 		printk("%c", buf[i]);
@@ -43,15 +48,21 @@ static bool telink_b9x_mcu_boot_startup(void)
 	const struct device *const uart_con = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 
 	if (device_is_ready(uart_con)) {
-		/* Get UART pins count shorted to ground */
-		int pins_gnd = uart_drv_cmd(uart_con, 0, 0);
+		/*
+		 * Read the RX pin as GPIO instead of using uart_drv_cmd(): that helper
+		 * waits for the transmitter to be idle, which never happens before the
+		 * first byte is sent. Keep this in sync with the TLx handler.
+		 */
+#define UART_RX_PINMUX DT_PROP(DT_PINCTRL_BY_IDX(DT_NODELABEL(uart0), 0, 1), pinmux)
+		gpio_pin_e uart_rx = B9x_PINMUX_GET_PIN(UART_RX_PINMUX);
 
-		if (pins_gnd >= 0) {
-			if (pins_gnd > 0) {
-				show_chip_id = true;
-			}
-		} else {
-			BOOT_LOG_ERR("can't count uart shorted to GND pins");
+		gpio_function_dis(uart_rx);
+		gpio_output_dis(uart_rx);
+		gpio_input_en(uart_rx);
+		gpio_set_up_down_res(uart_rx, GPIO_PIN_PULLUP_10K);
+
+		if (gpio_get_level(uart_rx) == 0) {
+			show_chip_id = true;
 		}
 	} else {
 		BOOT_LOG_ERR("uart console not ready");
