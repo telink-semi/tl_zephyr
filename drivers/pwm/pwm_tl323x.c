@@ -162,7 +162,6 @@ static int pwm_tl323x_pm_action(const struct device *dev, enum pm_device_action 
 						       data->ch[channel].flags);
 			}
 		}
-	}
 #endif /* CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION */
 	break;
 
