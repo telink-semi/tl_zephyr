@@ -14,7 +14,6 @@
 BOOT_LOG_MODULE_REGISTER(telink_b9x_mcuboot);
 
 static bool telink_b9x_mcu_boot_startup(void);
-static __maybe_unused void printk_buf(const char *comment, void *buf, size_t buf_len);
 
 void __wrap_main(void)
 {
@@ -25,12 +24,18 @@ void __wrap_main(void)
 	}
 }
 
+static void print_buffer(const uint8_t *buf, size_t len)
+{
+	for (size_t i = 0; i < len; i++) {
+		printk("%c", buf[i]);
+	}
+}
+
 /* Vendor specific code during MCUBoot startup */
 static bool telink_b9x_mcu_boot_startup(void)
 {
 	bool result = true; /* run MCUBoot main */
 
-	BOOT_LOG_INF("telink B9x MCUBoot on early boot");
 #if CONFIG_SOC_RISCV_TELINK_B92
 	bool show_chip_id = false;
 
@@ -53,31 +58,26 @@ static bool telink_b9x_mcu_boot_startup(void)
 	}
 
 	if (show_chip_id) {
-		uint8_t chip_id[TELINK_UNIQUE_ID_LEN + 2];
+		/* Same frame as the TLx handler: aa 12 <16-byte ID> <crc16> 55 */
+		uint8_t chip_id[21] = { 0 };
 
-		if (soc_telink_unique_id_get(chip_id, TELINK_UNIQUE_ID_LEN) == 0) {
-			uint16_t chip_id_crc = crc16_itu_t(0, chip_id, TELINK_UNIQUE_ID_LEN);
+		if (soc_telink_unique_id_get(chip_id + 2, TELINK_UNIQUE_ID_LEN) == 0) {
+			uint16_t chip_id_crc =
+				crc16_itu_t(0, chip_id + 2, TELINK_UNIQUE_ID_LEN);
 
-			chip_id[TELINK_UNIQUE_ID_LEN] = chip_id_crc & 0x00ff;
-			chip_id[TELINK_UNIQUE_ID_LEN + 1] = chip_id_crc >> 8;
-			printk_buf("chip id", chip_id, sizeof(chip_id));
+			chip_id[0] = 0xaa;
+			chip_id[1] = 0x12;
+			chip_id[18] = chip_id_crc & 0x00ff;
+			chip_id[19] = chip_id_crc >> 8;
+			chip_id[20] = 0x55;
+			print_buffer(chip_id, sizeof(chip_id));
+			printk("\nCHIP_ID:");
+			soc_telink_print_hex(chip_id, sizeof(chip_id));
+			printk("\n");
 		} else {
 			BOOT_LOG_ERR("chip id read error");
 		}
 	}
 #endif /* CONFIG_SOC_RISCV_TELINK_B92 */
 	return result;
-}
-
-static __maybe_unused void printk_buf(const char *comment, void *buf, size_t buf_len)
-{
-	static const char digits[] = "0123456789abcdef";
-	uint8_t *bytes = buf;
-
-	/* The nano cbprintf package used by MCUboot ignores the "%02x" padding. */
-	printk("%s[%u]:", comment, buf_len);
-	for (size_t i = 0; i < buf_len; ++i) {
-		printk(" %c%c", digits[bytes[i] >> 4], digits[bytes[i] & 0x0f]);
-	}
-	printk("\n");
 }

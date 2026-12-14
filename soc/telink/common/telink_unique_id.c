@@ -58,3 +58,12 @@ int soc_telink_unique_id_get(uint8_t *out, size_t out_len)
 
 	return 0;
 }
+
+void soc_telink_print_hex(const uint8_t *buf, size_t len)
+{
+	static const char digits[] = "0123456789abcdef";
+
+	for (size_t i = 0; i < len; i++) {
+		printk("%c%c", digits[buf[i] >> 4], digits[buf[i] & 0x0f]);
+	}
+}

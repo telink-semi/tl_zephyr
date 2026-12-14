@@ -34,20 +34,6 @@ void print_buffer(uint8_t *buffer, size_t size)
 	}
 }
 
-/*
- * MCUboot is built with the nano cbprintf package, which ignores the field
- * width and the zero padding of "%02x"; print the two nibbles explicitly so
- * that every byte stays two hexadecimal characters wide.
- */
-static void print_hex(const uint8_t *buf, size_t len)
-{
-	static const char digits[] = "0123456789abcdef";
-
-	for (size_t i = 0; i < len; i++) {
-		printk("%c%c", digits[buf[i] >> 4], digits[buf[i] & 0x0f]);
-	}
-}
-
 /* Vendor specific code during MCUBoot startup */
 static bool telink_tlx_mcu_boot_startup(void)
 {
@@ -95,7 +81,7 @@ static bool telink_tlx_mcu_boot_startup(void)
 			chip_id[20] = 0x55;
 			print_buffer(chip_id, sizeof(chip_id));
 			printk("\nCHIP_ID:");
-			print_hex(chip_id, sizeof(chip_id));
+			soc_telink_print_hex(chip_id, sizeof(chip_id));
 			printk("\n");
 		} else {
 			BOOT_LOG_ERR("chip id read error");

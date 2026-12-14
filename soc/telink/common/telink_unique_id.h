@@ -40,6 +40,15 @@ extern "C" {
  */
 int soc_telink_unique_id_get(uint8_t *out, size_t out_len);
 
+/**
+ * @brief Print @p len bytes of @p buf as two hexadecimal characters per byte.
+ *
+ * MCUboot is built with the nano cbprintf package, which ignores the field
+ * width and the zero padding of "%02x"; print the two nibbles explicitly so
+ * that every byte keeps two hexadecimal characters.
+ */
+void soc_telink_print_hex(const uint8_t *buf, size_t len);
+
 #ifdef __cplusplus
 }
 #endif
