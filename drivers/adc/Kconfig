@@ -57,6 +57,7 @@ source "subsys/logging/Kconfig.template.log_config"
 source "drivers/adc/Kconfig.b9x"
 
 source "drivers/adc/Kconfig.tlx"
+source "drivers/adc/Kconfig.tl721x"
 
 source "drivers/adc/Kconfig.tl322x"
 
