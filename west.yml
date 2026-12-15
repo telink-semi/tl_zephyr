@@ -260,7 +260,7 @@ manifest:
     - name: hal_telink
       remote: telink-semi
       repo-path: hal_telink
-      revision: e18d404c48e5a0506cb2f8153a4702cb2d1dc6a9
+      revision: b13ce0d6fbed70495df5521d25333ada05641734
       path: modules/hal/telink
       groups:
         - hal
