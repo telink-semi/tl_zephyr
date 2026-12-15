@@ -10,7 +10,7 @@ manifest:
 
     - name: mcuboot
       url: https://github.com/telink-semi/tl_mcuboot
-      revision: ce0da85c39c749df49b0ec62b33d2ecdea24c927
+      revision: 1a0900d6f8adac4c87acc5db38dd1f1ed59e40ea
       path: bootloader/mcuboot
       groups:
         - bootloader

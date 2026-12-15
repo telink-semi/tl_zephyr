@@ -15,14 +15,13 @@ Thread, Matter, and 2.4GHz proprietary standard.
      :align: center
      :alt: TL5218X
 
-.. More information about the board can be found at the `Telink B92 Generic Starter Kit Hardware Guide`_ website.
-
 Hardware
 ********
 
 The TL5218X SoC integrates a powerful 32-bit RISC-V MCU, DSP, 2.4 GHz ISM Radio, 256 KB SRAM
-including 256 KB retention feature SRAM, external Flash memory, 12-bit AUX ADC, PWM, flexible
-IO interfaces, and other peripheral blocks required for advanced IoTapplications.
+(128 KB retention-capable SRAM and 128 KB non-retention SRAM), external Flash memory,
+24-bit ADC, PWM, flexible IO interfaces, and other peripheral blocks required for advanced
+IoT applications.
 
 .. figure:: img/tl5218_block_diagram.png
      :align: center
@@ -31,11 +30,11 @@ IO interfaces, and other peripheral blocks required for advanced IoTapplications
 The TL5218X default board configuration provides the following hardware components:
 
 - RF conducted antenna
-- 2 MB External SPI Flash memory with reset button. (Possible to mount 1/2/4 MB)
+- External SPI flash: 2 MB or 4 MB depending on the board variant (EVK64D 2 MB, EVK40D 4 MB)
 - Chip reset button
-- Mini USB interface
+- USB Type-C interface
 - 4-wire JTAG
-- 4 LEDs, Key matrix up to 4 keys
+- 4 LEDs, 4 user keys and a 2x2 key matrix
 - Stereo line-out
 
 Supported Features
@@ -79,7 +78,8 @@ The Zephyr TL5218X board configuration supports the following hardware features:
 | PKE            | on-chip    | mbedtls                      |
 +----------------+------------+------------------------------+
 
-.. Board supports power-down modes: suspend and deep-sleep. For deep-sleep mode only 96KB of retention memory is available.
+Board supports power-down modes: suspend and deep-sleep. For deep-sleep mode 128 KB of
+retention SRAM is available.
 
 Board supports HW cryptography acceleration (AES and ECC till 256 bits). MbedTLS interface is used as cryptography front-end.
 
@@ -107,36 +107,38 @@ System Clock
 ------------
 
 The TL5218X board is configured to use the 24 MHz external crystal oscillator
-with the on-chip PLL/DIV generating the 96 MHz system clock.
-The following values also could be assigned to the system clock in the board DTS file
-(``boards/riscv/tl521x/tl5218x-common.dtsi``):
+with the on-chip PLL/DIV generating the 144 MHz system clock.
+The following values can be assigned to the system clock in the board DTS file
+(``boards/telink/tl521x/tl5218x-common.dtsi``):
 
 - 24000000
 - 48000000
-- 96000000
+- 72000000
+- 144000000
 
 .. code-block::
 
    &cpu0 {
-       clock-frequency = <96000000>;
+       clock-frequency = <144000000>;
    };
 
 PINs Configuration
 ------------------
 
-The TL5218X SoC has five GPIO controllers (PORT_A to PORT_F), and the next are
+The TL5218X SoC has six GPIO controllers (PORT_A to PORT_F), and the following are
 currently enabled:
 
-- LED0 (white): PD0, LED1 (green): PB0, LED2 (red): PB1, LED3 (blue): PB2
-- Key Matrix SW3: PB3_PB6, SW4: PB3_PB7, SW5: PB5_PB6, SW6: PB5_PB7
+- LED red: PA3, LED blue: PA4, LED white: PA0, LED green: PA2
+- User KEY1: PC2, KEY2: PC3, KEY3: PA1, KEY4: PB2
+- 2x2 key matrix: columns PA1/PB2, rows PC2/PC3
 
 Peripheral's pins on the SoC are mapped to the following GPIO pins in the
-``boards/riscv/tl521x/tl5218x-common.dtsi`` file:
+``boards/telink/tl521x/tl5218x-common.dtsi`` file:
 
-- UART0 TX: PE0, RX: PE1
-- PWM Channel 0: PB2
-- GSPI CLK: PE5, MISO: PE6, MOSI: PE7
-- I2C SCL: PC3, SDA: PC2
+- UART0 TX: PB5, RX: PB6
+- PWM Channel 0: PA2
+- GSPI CS: PE4, CLK: PE5, MISO: PE6, MOSI: PE7
+- I2C SCL: PD3, SDA: PD2
 
 Serial Port
 -----------
