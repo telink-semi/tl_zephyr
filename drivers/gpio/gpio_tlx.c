@@ -731,7 +731,9 @@ static int gpio_tlx_port_toggle_bits(const struct device *dev, gpio_port_pins_t 
 }
 
 /* API implementation: interrupts handler */
-#if IS_INST_IRQ_EN(0) || IS_INST_IRQ_EN(1) || IS_INST_IRQ_EN(2) || IS_INST_IRQ_EN(3) ||             	IS_INST_IRQ_EN(4) || IS_INST_IRQ_EN(5) || IS_INST_IRQ_EN(6) || IS_INST_IRQ_EN(7) ||         	IS_INST_IRQ_EN(8)
+#if IS_INST_IRQ_EN(0) || IS_INST_IRQ_EN(1) || IS_INST_IRQ_EN(2) || IS_INST_IRQ_EN(3) || \
+	IS_INST_IRQ_EN(4) || IS_INST_IRQ_EN(5) || IS_INST_IRQ_EN(6) || IS_INST_IRQ_EN(7) || \
+	IS_INST_IRQ_EN(8)
 static void gpio_tlx_irq_handler(const struct device *dev)
 {
 	struct gpio_tlx_data *data = dev->data;

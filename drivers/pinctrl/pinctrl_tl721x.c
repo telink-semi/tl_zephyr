@@ -22,8 +22,8 @@
  *      gpio_en + 4*0x10:    PORT_E[0-7]
  *      gpio_en + 5*0x10:    PORT_F[0-7]
  */
-#define reg_gpio_en(pin)                                                                           \
-	(*(volatile uint8_t *)((uint32_t)DT_INST_REG_ADDR_BY_NAME(0, gpio_en) +                    \
+#define reg_gpio_en(pin) \
+	(*(volatile uint8_t *)((uint32_t)DT_INST_REG_ADDR_BY_NAME(0, gpio_en) + \
 			       ((pin >> 8) * 0x10)))
 
 /**
@@ -51,7 +51,7 @@
 		(((y) & BIT(30)) ? 30 : (((y) & BIT(31)) ? 31 : 32 \
 		))))))))))))))))))))))))))))))))
 
-#define reg_pin_mux(pin)                                                                           \
+#define reg_pin_mux(pin) \
 	(*(volatile uint8_t *)((uint32_t)DT_INST_REG_ADDR_BY_NAME(0, pin_mux) + ((pin >> 8) * 8) + \
 			       PINCTR_BIT_LOW_BIT(pin)))
 
@@ -78,8 +78,8 @@
  *      pull_up_en + 16:    PORT_I[0-3]
  *      pull_up_en + 17:    PORT_I[4-7]
  */
-#define reg_pull_up_en(pin)                                                                        \
-	((uint8_t)(DT_INST_REG_ADDR_BY_NAME(0, pull_up_en) + ((pin >> 8) * 2) +                    \
+#define reg_pull_up_en(pin) \
+	((uint8_t)(DT_INST_REG_ADDR_BY_NAME(0, pull_up_en) + ((pin >> 8) * 2) + \
 		   ((pin & 0xf0) ? 1 : 0)))
 
 #if CONFIG_PM_DEVICE && CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
@@ -113,8 +113,9 @@ static int pinctrl_tl721x_pm_action(const struct device *dev, enum pm_device_act
 }
 
 PM_DEVICE_DEFINE(pinctrl_tl721x_pm, pinctrl_tl721x_pm_action);
-DEVICE_DEFINE(pinctrl_tl721x, "pinctrl_tl721x", pinctrl_tl721x_init, PM_DEVICE_GET(pinctrl_tl721x_pm), NULL,
-	      NULL, PRE_KERNEL_1, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, NULL);
+DEVICE_DEFINE(pinctrl_tl721x, "pinctrl_tl721x", pinctrl_tl721x_init,
+	      PM_DEVICE_GET(pinctrl_tl721x_pm), NULL, NULL, PRE_KERNEL_1,
+	      CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, NULL);
 
 #else
 

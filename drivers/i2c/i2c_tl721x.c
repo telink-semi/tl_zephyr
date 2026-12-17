@@ -219,21 +219,21 @@ static const struct i2c_driver_api i2c_tl721x_api = {
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) <= 1, "unsupported I2C instance");
 
 /* I2C driver registration */
-#define I2C_TLX_INIT(inst)                                                                         \
-                                                                                                   \
-	PM_DEVICE_DT_INST_DEFINE(inst, i2c_tl721x_pm_action);                                         \
-                                                                                                   \
-	PINCTRL_DT_INST_DEFINE(inst);                                                              \
-                                                                                                   \
-	static struct i2c_tl721x_data i2c_tl721x_data_##inst;                                            \
-                                                                                                   \
-	static struct i2c_tl721x_cfg i2c_tl721x_cfg_##inst = {                                           \
-		.bitrate = DT_INST_PROP(inst, clock_frequency),                                    \
-		.pcfg = PINCTRL_DT_INST_DEV_CONFIG_GET(inst),                                      \
-	};                                                                                         \
-                                                                                                   \
-	I2C_DEVICE_DT_INST_DEFINE(inst, i2c_tl721x_init, PM_DEVICE_DT_INST_GET(inst),                 \
-				  &i2c_tl721x_data_##inst, &i2c_tl721x_cfg_##inst, POST_KERNEL,          \
+#define I2C_TLX_INIT(inst) \
+ \
+	PM_DEVICE_DT_INST_DEFINE(inst, i2c_tl721x_pm_action); \
+ \
+	PINCTRL_DT_INST_DEFINE(inst); \
+ \
+	static struct i2c_tl721x_data i2c_tl721x_data_##inst; \
+ \
+	static struct i2c_tl721x_cfg i2c_tl721x_cfg_##inst = { \
+		.bitrate = DT_INST_PROP(inst, clock_frequency), \
+		.pcfg = PINCTRL_DT_INST_DEV_CONFIG_GET(inst), \
+	}; \
+ \
+	I2C_DEVICE_DT_INST_DEFINE(inst, i2c_tl721x_init, PM_DEVICE_DT_INST_GET(inst), \
+				  &i2c_tl721x_data_##inst, &i2c_tl721x_cfg_##inst, POST_KERNEL, \
 				  CONFIG_I2C_INIT_PRIORITY, &i2c_tl721x_api);
 
 DT_INST_FOREACH_STATUS_OKAY(I2C_TLX_INIT)

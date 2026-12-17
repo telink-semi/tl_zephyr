@@ -22,11 +22,13 @@
 #define DT_DRV_COMPAT telink_tl721x_gpio
 
 /* Get GPIO instance */
-#define GET_GPIO(dev)                                                                              \
-	((volatile struct gpio_tl721x_t *)((const struct gpio_tl721x_config *)dev->config)->gpio_base)
+#define GET_GPIO(dev) \
+	((volatile struct gpio_tl721x_t *)                                                         \
+	 ((const struct gpio_tl721x_config *)dev->config)->gpio_base)
 
 /* Get GPIO IRQ number defined in dts */
-#define GET_IRQ_NUM(dev) (irq_from_level_2(((const struct gpio_tl721x_config *)dev->config)->irq_num))
+#define GET_IRQ_NUM(dev)                                                                           \
+	(irq_from_level_2(((const struct gpio_tl721x_config *)dev->config)->irq_num))
 
 /* Get GPIO IRQ number in zephyr format */
 #define GET_LV2_IRQ_NUM(irq) (IRQ_TO_L2(irq) + CONFIG_2ND_LVL_INTR_00_OFFSET)
@@ -35,8 +37,8 @@
 #define GET_IRQ_PRIORITY(dev) (((const struct gpio_tl721x_config *)dev->config)->irq_priority)
 
 /* Get GPIO port number: port A - 0, port B - 1, ..., port F - 5  */
-#define GET_PORT_NUM(gpio)                                                                         \
-	((uint8_t)(((uint32_t)gpio - DT_REG_ADDR(DT_NODELABEL(gpioa))) /                           \
+#define GET_PORT_NUM(gpio) \
+	((uint8_t)(((uint32_t)gpio - DT_REG_ADDR(DT_NODELABEL(gpioa))) / \
 		   DT_REG_SIZE(DT_NODELABEL(gpioa))))
 
 /* Check that gpio is port C */
@@ -137,7 +139,7 @@ struct gpio_tl721x_data {
 	struct gpio_driver_data common; /* driver data */
 	sys_slist_t callbacks;          /* list of callbacks */
 #if CONFIG_PM_DEVICE && CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
-	struct gpio_tl721x_retention_data gpio_tl721x_retention; /* list of necessary retained data */
+	struct gpio_tl721x_retention_data gpio_tl721x_retention; /* retained data */
 #endif
 };
 
@@ -446,6 +448,7 @@ static int gpio_tl721x_port_set_masked_raw(const struct device *dev, gpio_port_p
 					gpio_port_value_t value)
 {
 	volatile struct gpio_tl721x_t *gpio = GET_GPIO(dev);
+
 	gpio->output_clr = (mask);
 	gpio->output = (value & mask);
 	return 0;
@@ -455,6 +458,7 @@ static int gpio_tl721x_port_set_masked_raw(const struct device *dev, gpio_port_p
 static int gpio_tl721x_port_set_bits_raw(const struct device *dev, gpio_port_pins_t mask)
 {
 	volatile struct gpio_tl721x_t *gpio = GET_GPIO(dev);
+
 	gpio->output = (mask);
 	return 0;
 }
@@ -463,6 +467,7 @@ static int gpio_tl721x_port_set_bits_raw(const struct device *dev, gpio_port_pin
 static int gpio_tl721x_port_clear_bits_raw(const struct device *dev, gpio_port_pins_t mask)
 {
 	volatile struct gpio_tl721x_t *gpio = GET_GPIO(dev);
+
 	gpio->output_clr = (mask);
 	return 0;
 }
@@ -479,8 +484,8 @@ static int gpio_tl721x_port_toggle_bits(const struct device *dev, gpio_port_pins
 }
 
 /* API implementation: interrupts handler */
-#if IS_INST_IRQ_EN(0) || IS_INST_IRQ_EN(1) || IS_INST_IRQ_EN(2) || IS_INST_IRQ_EN(3) ||            \
-	IS_INST_IRQ_EN(4) || IS_INST_IRQ_EN(5) || IS_INST_IRQ_EN(6) || IS_INST_IRQ_EN(7) ||        \
+#if IS_INST_IRQ_EN(0) || IS_INST_IRQ_EN(1) || IS_INST_IRQ_EN(2) || IS_INST_IRQ_EN(3) || \
+	IS_INST_IRQ_EN(4) || IS_INST_IRQ_EN(5) || IS_INST_IRQ_EN(6) || IS_INST_IRQ_EN(7) || \
 	IS_INST_IRQ_EN(8)
 static void gpio_tl721x_irq_handler(const struct device *dev)
 {
@@ -657,9 +662,11 @@ static int gpio_tl721x_pm_action(const struct device *dev, enum pm_device_action
 		data->gpio_tl721x_retention.risc0_irq_conf = reg_irq_risc0_en(GET_PORT_NUM(gpio));
 		data->gpio_tl721x_retention.risc1_irq_conf = reg_irq_risc1_en(GET_PORT_NUM(gpio));
 		if (IS_PORT_C(gpio)) {
-			data->gpio_tl721x_retention.analog_in_conf = analog_read_reg8(areg_gpio_pc_ie);
+			data->gpio_tl721x_retention.analog_in_conf =
+				analog_read_reg8(areg_gpio_pc_ie);
 		} else if (IS_PORT_D(gpio)) {
-			data->gpio_tl721x_retention.analog_in_conf = analog_read_reg8(areg_gpio_pd_ie);
+			data->gpio_tl721x_retention.analog_in_conf =
+				analog_read_reg8(areg_gpio_pd_ie);
 		}
 		if (IS_PORT_F(gpio)) {
 			data->gpio_tl721x_retention.analog_pupd_conf[0] = analog_read_reg8(0x23);
@@ -779,7 +786,7 @@ static void gpio_tl721x_irq_connect_6(void)
 
 
 #if CONFIG_PM_DEVICE && CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
-#define PM_DEVICE_INST_DEFINE(n, gpio_tl721x_pm_action)                                               \
+#define PM_DEVICE_INST_DEFINE(n, gpio_tl721x_pm_action) \
 	PM_DEVICE_DT_INST_DEFINE(n, gpio_tl721x_pm_action);
 #define PM_DEVICE_INST_GET(n) PM_DEVICE_DT_INST_GET(n)
 #else
@@ -788,20 +795,20 @@ static void gpio_tl721x_irq_connect_6(void)
 #endif /* CONFIG_PM_DEVICE && CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION) */
 
 /* GPIO driver registration */
-#define GPIO_TL721X_INIT(n)                                                                           \
-	PM_DEVICE_INST_DEFINE(n, gpio_tl721x_pm_action)                                               \
-	static struct gpio_tl721x_pin_irq_config gpio_tl721x_pin_irq_state_##n;                          \
-	static const struct gpio_tl721x_config gpio_tl721x_config_##n = {                                \
-		.common = {.port_pin_mask = GPIO_PORT_PIN_MASK_FROM_DT_INST(n)},                   \
-		.gpio_base = DT_INST_REG_ADDR(n),                                                  \
-		.irq_num = DT_INST_IRQN(n),                                                        \
-		.irq_priority = DT_INST_IRQ(n, priority),                                          \
-		.pin_irq_state = &gpio_tl721x_pin_irq_state_##n,                                      \
-		.pirq_connect = gpio_tl721x_irq_connect_##n};                                         \
-	static struct gpio_tl721x_data gpio_tl721x_data_##n;                                             \
-                                                                                                   \
-	DEVICE_DT_INST_DEFINE(n, gpio_tl721x_init, PM_DEVICE_INST_GET(n), &gpio_tl721x_data_##n,         \
-			      &gpio_tl721x_config_##n, PRE_KERNEL_1, CONFIG_GPIO_INIT_PRIORITY,       \
+#define GPIO_TL721X_INIT(n) \
+	PM_DEVICE_INST_DEFINE(n, gpio_tl721x_pm_action) \
+	static struct gpio_tl721x_pin_irq_config gpio_tl721x_pin_irq_state_##n; \
+	static const struct gpio_tl721x_config gpio_tl721x_config_##n = { \
+		.common = {.port_pin_mask = GPIO_PORT_PIN_MASK_FROM_DT_INST(n)}, \
+		.gpio_base = DT_INST_REG_ADDR(n), \
+		.irq_num = DT_INST_IRQN(n), \
+		.irq_priority = DT_INST_IRQ(n, priority), \
+		.pin_irq_state = &gpio_tl721x_pin_irq_state_##n, \
+		.pirq_connect = gpio_tl721x_irq_connect_##n}; \
+	static struct gpio_tl721x_data gpio_tl721x_data_##n; \
+ \
+	DEVICE_DT_INST_DEFINE(n, gpio_tl721x_init, PM_DEVICE_INST_GET(n), &gpio_tl721x_data_##n, \
+			      &gpio_tl721x_config_##n, PRE_KERNEL_1, CONFIG_GPIO_INIT_PRIORITY, \
 			      &gpio_tl721x_driver_api);
 
 DT_INST_FOREACH_STATUS_OKAY(GPIO_TL721X_INIT)

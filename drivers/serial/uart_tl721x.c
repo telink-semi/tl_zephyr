@@ -18,8 +18,9 @@
 #define DT_DRV_COMPAT telink_tl721x_uart
 
 /* Get UART instance */
-#define GET_UART(dev)                                                                              \
-	((volatile struct uart_tl721x_t *)((const struct uart_tl721x_config *)dev->config)->uart_addr)
+#define GET_UART(dev) \
+	((volatile struct uart_tl721x_t *)                                                         \
+	 ((const struct uart_tl721x_config *)dev->config)->uart_addr)
 
 /* UART TX buffer count max value */
 #define UART_TX_BUF_CNT ((uint8_t)8u)
@@ -668,34 +669,34 @@ static const struct uart_driver_api uart_tl721x_driver_api = {
 #endif
 };
 
-#define UART_TLX_INIT(n)                                                                           \
-                                                                                                   \
-	PM_DEVICE_DT_INST_DEFINE(n, uart_tl721x_pm_action);                                           \
-                                                                                                   \
-	static void uart_tl721x_irq_connect_##n(void);                                                \
-                                                                                                   \
-	PINCTRL_DT_INST_DEFINE(n);                                                                 \
-                                                                                                   \
-	static const struct uart_tl721x_config uart_tl721x_cfg_##n = {                                   \
-		.uart_addr = DT_INST_REG_ADDR(n),                                                  \
-		.baud_rate = DT_INST_PROP(n, current_speed),                                       \
-		.pcfg = PINCTRL_DT_INST_DEV_CONFIG_GET(n),                                         \
-		.pirq_connect = uart_tl721x_irq_connect_##n,                                          \
-		.hw_flow_control = DT_INST_PROP(n, hw_flow_control)};                              \
-                                                                                                   \
-	static struct uart_tl721x_data uart_tl721x_data_##n;                                             \
-                                                                                                   \
-	DEVICE_DT_INST_DEFINE(n, uart_tl721x_driver_init, PM_DEVICE_DT_INST_GET(n),                   \
-			      &uart_tl721x_data_##n, &uart_tl721x_cfg_##n, PRE_KERNEL_1,                 \
-			      CONFIG_SERIAL_INIT_PRIORITY, (void *)&uart_tl721x_driver_api);          \
-                                                                                                   \
-	static void uart_tl721x_irq_connect_##n(void)                                                 \
-	{                                                                                          \
-		IRQ_CONNECT(DT_INST_IRQN(n), DT_INST_IRQ(n, priority), uart_tl721x_irq_handler,       \
-			    DEVICE_DT_INST_GET(n), 0);                                             \
-                                                                                                   \
-		riscv_plic_irq_enable(DT_INST_IRQN(n));                                            \
-		riscv_plic_set_priority(DT_INST_IRQN(n), DT_INST_IRQ(n, priority));                \
+#define UART_TLX_INIT(n) \
+ \
+	PM_DEVICE_DT_INST_DEFINE(n, uart_tl721x_pm_action); \
+ \
+	static void uart_tl721x_irq_connect_##n(void); \
+ \
+	PINCTRL_DT_INST_DEFINE(n); \
+ \
+	static const struct uart_tl721x_config uart_tl721x_cfg_##n = { \
+		.uart_addr = DT_INST_REG_ADDR(n), \
+		.baud_rate = DT_INST_PROP(n, current_speed), \
+		.pcfg = PINCTRL_DT_INST_DEV_CONFIG_GET(n), \
+		.pirq_connect = uart_tl721x_irq_connect_##n, \
+		.hw_flow_control = DT_INST_PROP(n, hw_flow_control)}; \
+ \
+	static struct uart_tl721x_data uart_tl721x_data_##n; \
+ \
+	DEVICE_DT_INST_DEFINE(n, uart_tl721x_driver_init, PM_DEVICE_DT_INST_GET(n), \
+			      &uart_tl721x_data_##n, &uart_tl721x_cfg_##n, PRE_KERNEL_1, \
+			      CONFIG_SERIAL_INIT_PRIORITY, (void *)&uart_tl721x_driver_api); \
+ \
+	static void uart_tl721x_irq_connect_##n(void) \
+	{ \
+		IRQ_CONNECT(DT_INST_IRQN(n), DT_INST_IRQ(n, priority), uart_tl721x_irq_handler, \
+			    DEVICE_DT_INST_GET(n), 0); \
+ \
+		riscv_plic_irq_enable(DT_INST_IRQN(n)); \
+		riscv_plic_set_priority(DT_INST_IRQN(n), DT_INST_IRQ(n, priority)); \
 	}
 
 DT_INST_FOREACH_STATUS_OKAY(UART_TLX_INIT)

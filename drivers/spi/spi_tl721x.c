@@ -194,7 +194,8 @@ _attribute_ram_code_sec_ static void spi_tl721x_rx(uint8_t peripheral_id, struct
 }
 
 /* SPI transceive internal */
-_attribute_ram_code_sec_ static void spi_tl721x_txrx_multibufs(const struct device *dev, uint32_t len)
+_attribute_ram_code_sec_ static void spi_tl721x_txrx_multibufs(const struct device *dev,
+							      uint32_t len)
 {
 	unsigned int chunk_size = SPI_WR_RD_CHUNK_SIZE_MAX;
 	struct spi_tl721x_cfg *cfg = SPI_CFG(dev);
@@ -237,7 +238,8 @@ _attribute_ram_code_sec_ static void spi_tl721x_txrx_multibufs(const struct devi
 	}
 }
 
-static bool spi_tl721x_is_simple_buf(size_t count, const uint8_t *buf, size_t len, uint32_t total_len)
+static bool spi_tl721x_is_simple_buf(size_t count, const uint8_t *buf, size_t len,
+				     uint32_t total_len)
 {
 	return (count == 1) && (buf != NULL) && (len == total_len);
 }
@@ -501,24 +503,25 @@ static struct spi_driver_api spi_tl721x_api = {
 };
 
 /* SPI driver registration */
-#define SPI_TLX_INIT(inst)                                                                         \
-                                                                                                   \
-	PINCTRL_DT_INST_DEFINE(inst);                                                              \
-                                                                                                   \
-	static struct spi_tl721x_data spi_tl721x_data_##inst = {                                         \
-		SPI_CONTEXT_INIT_LOCK(spi_tl721x_data_##inst, ctx),                                   \
-		SPI_CONTEXT_INIT_SYNC(spi_tl721x_data_##inst, ctx),                                   \
-		SPI_CONTEXT_CS_GPIOS_INITIALIZE(DT_DRV_INST(inst), ctx)};                          \
-                                                                                                   \
-	static struct spi_tl721x_cfg spi_tl721x_cfg_##inst = {                                           \
-		.peripheral_id = DT_INST_ENUM_IDX(inst, peripheral_id),                            \
-		.cs_pin[0] = DT_INST_STRING_TOKEN(inst, cs0_pin),                                  \
-		.cs_pin[1] = DT_INST_STRING_TOKEN(inst, cs1_pin),                                  \
-		.cs_pin[2] = DT_INST_STRING_TOKEN(inst, cs2_pin),                                  \
-		.pcfg = PINCTRL_DT_INST_DEV_CONFIG_GET(inst),                                      \
-	};                                                                                         \
-                                                                                                   \
-	DEVICE_DT_INST_DEFINE(inst, spi_tl721x_init, NULL, &spi_tl721x_data_##inst, &spi_tl721x_cfg_##inst, \
-			      POST_KERNEL, CONFIG_SPI_INIT_PRIORITY, &spi_tl721x_api);
+#define SPI_TLX_INIT(inst) \
+ \
+	PINCTRL_DT_INST_DEFINE(inst); \
+ \
+	static struct spi_tl721x_data spi_tl721x_data_##inst = { \
+		SPI_CONTEXT_INIT_LOCK(spi_tl721x_data_##inst, ctx), \
+		SPI_CONTEXT_INIT_SYNC(spi_tl721x_data_##inst, ctx), \
+		SPI_CONTEXT_CS_GPIOS_INITIALIZE(DT_DRV_INST(inst), ctx)}; \
+ \
+	static struct spi_tl721x_cfg spi_tl721x_cfg_##inst = { \
+		.peripheral_id = DT_INST_ENUM_IDX(inst, peripheral_id), \
+		.cs_pin[0] = DT_INST_STRING_TOKEN(inst, cs0_pin), \
+		.cs_pin[1] = DT_INST_STRING_TOKEN(inst, cs1_pin), \
+		.cs_pin[2] = DT_INST_STRING_TOKEN(inst, cs2_pin), \
+		.pcfg = PINCTRL_DT_INST_DEV_CONFIG_GET(inst), \
+	}; \
+ \
+	DEVICE_DT_INST_DEFINE(inst, spi_tl721x_init, NULL, &spi_tl721x_data_##inst, \
+			      &spi_tl721x_cfg_##inst, POST_KERNEL, \
+			      CONFIG_SPI_INIT_PRIORITY, &spi_tl721x_api);
 
 DT_INST_FOREACH_STATUS_OKAY(SPI_TLX_INIT)

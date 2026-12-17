@@ -35,50 +35,50 @@ LOG_MODULE_REGISTER(adc_tl721x, CONFIG_ADC_TELINK_TL721X_LOG_LEVEL);
  * Helpers
  ************************************************************************/
 
-#define TYPE_COMPAT(a, b)                                                                          \
-	__builtin_types_compatible_p(__typeof__(a), __typeof__(b)) ||                              \
-		__builtin_types_compatible_p(const __typeof__(a), __typeof__(b)) ||                \
+#define TYPE_COMPAT(a, b) \
+	__builtin_types_compatible_p(__typeof__(a), __typeof__(b)) || \
+		__builtin_types_compatible_p(const __typeof__(a), __typeof__(b)) || \
 		__builtin_types_compatible_p(__typeof__(a), const __typeof__(b))
 
-#define ARRAY_CONTAINS(arr, val)                                                                   \
-	({                                                                                         \
-		BUILD_ASSERT(TYPE_COMPAT((arr)[0], val));                                          \
-		bool _found = false;                                                               \
-                                                                                                   \
-		for (size_t _i = 0; _i < ARRAY_SIZE(arr); ++_i) {                                  \
-			if ((arr)[_i] == (val)) {                                                  \
-				_found = true;                                                     \
-				break;                                                             \
-			}                                                                          \
-		}                                                                                  \
-		_found;                                                                            \
+#define ARRAY_CONTAINS(arr, val) \
+	({ \
+		BUILD_ASSERT(TYPE_COMPAT((arr)[0], val)); \
+		bool _found = false; \
+ \
+		for (size_t _i = 0; _i < ARRAY_SIZE(arr); ++_i) { \
+			if ((arr)[_i] == (val)) { \
+				_found = true; \
+				break; \
+			} \
+		} \
+		_found; \
 	})
 
-#define ARRAY_REMAP(arr_inp, arr_out, val)                                                         \
-	({                                                                                         \
-		BUILD_ASSERT(ARRAY_SIZE(arr_inp) == ARRAY_SIZE(arr_out));                          \
-		BUILD_ASSERT(TYPE_COMPAT((arr_inp)[0], val));                                      \
-		static const __typeof__((arr_out)[0]) _rom_arr_out[] = arr_out;                    \
-		const __typeof__((arr_out)[0]) *_out = NULL;                                       \
-                                                                                                   \
-		for (size_t _i = 0; _i < ARRAY_SIZE(arr_inp); ++_i) {                              \
-			if ((arr_inp)[_i] == (val)) {                                              \
-				_out = &_rom_arr_out[_i];                                          \
-				break;                                                             \
-			}                                                                          \
-		}                                                                                  \
-		_out;                                                                              \
+#define ARRAY_REMAP(arr_inp, arr_out, val) \
+	({ \
+		BUILD_ASSERT(ARRAY_SIZE(arr_inp) == ARRAY_SIZE(arr_out)); \
+		BUILD_ASSERT(TYPE_COMPAT((arr_inp)[0], val)); \
+		static const __typeof__((arr_out)[0]) _rom_arr_out[] = arr_out; \
+		const __typeof__((arr_out)[0]) *_out = NULL; \
+ \
+		for (size_t _i = 0; _i < ARRAY_SIZE(arr_inp); ++_i) { \
+			if ((arr_inp)[_i] == (val)) { \
+				_out = &_rom_arr_out[_i]; \
+				break; \
+			} \
+		} \
+		_out; \
 	})
 
 #define IS_SIGNED_TYPE(x) (((__typeof__(x))-1) < 0)
 
-#define INT_DIV_POW2(val, n)                                                                       \
-	({                                                                                         \
-		__typeof__(val) _v = (val);                                                        \
-		__typeof__(n) _n = (n);                                                            \
-                                                                                                   \
-		IS_SIGNED_TYPE(_v)                                                                 \
-		? ((_v + ((_v < 0) ? (((__typeof__(_v))1 << _n) - 1) : 0)) >> _n) : (_v >> _n);    \
+#define INT_DIV_POW2(val, n) \
+	({ \
+		__typeof__(val) _v = (val); \
+		__typeof__(n) _n = (n); \
+ \
+		IS_SIGNED_TYPE(_v) \
+		? ((_v + ((_v < 0) ? (((__typeof__(_v))1 << _n) - 1) : 0)) >> _n) : (_v >> _n); \
 	})
 
 /************************************************************************
@@ -122,7 +122,7 @@ static inline int telink_tl721x_adc_hw_init(uintptr_t base_addr)
 }
 
 static inline int telink_tl721x_adc_hw_set_channel(uintptr_t base_addr,
-						const struct telink_tl721x_adc_data_channel *channel,
+					  const struct telink_tl721x_adc_data_channel *channel,
 						uint32_t sample_freq, uint16_t ref_internal,
 						uint8_t resolution)
 {
@@ -415,7 +415,8 @@ static int telink_tl721x_adc_read(const struct device *dev, const struct adc_seq
 }
 
 #ifdef CONFIG_ADC_ASYNC
-static int telink_tl721x_adc_read_async(const struct device *dev, const struct adc_sequence *sequence,
+static int telink_tl721x_adc_read_async(const struct device *dev,
+					const struct adc_sequence *sequence,
 				     struct k_poll_signal *async)
 {
 	return telink_tl721x_adc_start(dev, sequence);
@@ -546,32 +547,33 @@ K_THREAD_DEFINE(telink_tl721x_adc_thread, CONFIG_ADC_TLX_ACQUISITION_THREAD_STAC
  * ADC driver registration
  ************************************************************************/
 /* clang-format off */
-#define TELINK_TLX_ADC_DEFINE(n)                                                                   \
-                                                                                                   \
-	static const struct adc_driver_api telink_tl721x_adc_api##n = {                               \
-		.channel_setup = telink_tl721x_adc_channel_setup,                                     \
-		.read = telink_tl721x_adc_read,                                                       \
-		IF_ENABLED(CONFIG_ADC_ASYNC,                                                       \
-			(.read_async = telink_tl721x_adc_read_async,)                                 \
-		)                                                                                  \
-		.ref_internal = DT_INST_PROP(n, vref_internal_mv),                                 \
-	};                                                                                         \
-                                                                                                   \
-	PM_DEVICE_DT_INST_DEFINE(n, telink_tl721x_adc_pm_action);                                     \
-                                                                                                   \
-	PINCTRL_DT_INST_DEFINE(n);                                                                 \
-                                                                                                   \
-	static const struct telink_tl721x_adc_config tlx_adc_config##n = {                            \
-		.queue = &telink_tl721x_adc_msgq,                                                     \
-		.address = DT_INST_REG_ADDR(n),                                                    \
-		.pcfg = PINCTRL_DT_INST_DEV_CONFIG_GET(n),                                         \
-		.sample_freq = DT_INST_PROP(0, sample_freq),                                       \
-	};                                                                                         \
-                                                                                                   \
-	static struct telink_tl721x_adc_data tlx_adc_data##n;                                         \
-                                                                                                   \
-	DEVICE_DT_INST_DEFINE(n, telink_tl721x_adc_init, PM_DEVICE_DT_INST_GET(n), &tlx_adc_data##n,  \
-			      &tlx_adc_config##n, POST_KERNEL, CONFIG_ADC_INIT_PRIORITY,           \
+#define TELINK_TLX_ADC_DEFINE(n) \
+ \
+	static const struct adc_driver_api telink_tl721x_adc_api##n = { \
+		.channel_setup = telink_tl721x_adc_channel_setup, \
+		.read = telink_tl721x_adc_read, \
+		IF_ENABLED(CONFIG_ADC_ASYNC, \
+			(.read_async = telink_tl721x_adc_read_async,) \
+		) \
+		.ref_internal = DT_INST_PROP(n, vref_internal_mv), \
+	}; \
+ \
+	PM_DEVICE_DT_INST_DEFINE(n, telink_tl721x_adc_pm_action); \
+ \
+	PINCTRL_DT_INST_DEFINE(n); \
+ \
+	static const struct telink_tl721x_adc_config tlx_adc_config##n = { \
+		.queue = &telink_tl721x_adc_msgq, \
+		.address = DT_INST_REG_ADDR(n), \
+		.pcfg = PINCTRL_DT_INST_DEV_CONFIG_GET(n), \
+		.sample_freq = DT_INST_PROP(0, sample_freq), \
+	}; \
+ \
+	static struct telink_tl721x_adc_data tlx_adc_data##n; \
+ \
+	DEVICE_DT_INST_DEFINE(n, telink_tl721x_adc_init, PM_DEVICE_DT_INST_GET(n), \
+			      &tlx_adc_data##n, &tlx_adc_config##n, \
+			      POST_KERNEL, CONFIG_ADC_INIT_PRIORITY, \
 			      &telink_tl721x_adc_api##n);
 /* clang-format on */
 DT_INST_FOREACH_STATUS_OKAY(TELINK_TLX_ADC_DEFINE)
