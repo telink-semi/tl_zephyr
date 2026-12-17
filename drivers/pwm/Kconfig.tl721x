@@ -1,0 +1,16 @@
+# Copyright (c) 2024 Telink Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+config PWM_TELINK_TL721X
+	bool "Telink Semiconductor TL721X PWM driver"
+	default y
+	depends on DT_HAS_TELINK_TL721X_PWM_ENABLED
+	help
+	  Enables Telink TL721X PWM driver.
+
+config PWM_TELINK_TL721X_MAX_CHANNELS
+	int "Maximum number of PWM channels supported by TL721X PWM"
+	default 6
+	depends on PWM_TELINK_TL721X
+	help
+	  Defines maximum number of PWM channels supported by Telink TL721X PWM hardware.

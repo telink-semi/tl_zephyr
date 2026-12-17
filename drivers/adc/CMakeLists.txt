@@ -6,6 +6,7 @@ zephyr_library()
 
 zephyr_library_sources_ifdef(CONFIG_ADC			adc_common.c)
 zephyr_library_sources_ifdef(CONFIG_ADC_TELINK_B9X	adc_b9x.c)
+zephyr_library_sources_ifdef(CONFIG_ADC_TELINK_TL721X adc_tl721x.c)
 if(CONFIG_ADC_TELINK_TLX)
     if(CONFIG_SOC_RISCV_TELINK_TL322X)
         zephyr_library_sources(adc_tl322x.c)

@@ -33,9 +33,6 @@ struct pwm_tlx_data {
 };
 
 /* API implementation: init */
-#if CONFIG_SOC_RISCV_TELINK_TL721X && CONFIG_PM
-__GENERIC_SECTION(.ram_code)
-#endif
 static int pwm_tlx_init(const struct device *dev)
 {
 	const struct pwm_tlx_config *config = dev->config;
@@ -165,7 +162,6 @@ static int pwm_tlx_pm_action(const struct device *dev, enum pm_device_action act
 						   data->ch[channel].flags);
 			}
 		}
-	}
 #endif /* CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION */
 	break;
 

@@ -8,6 +8,7 @@ zephyr_library_sources_ifdef(CONFIG_ENTROPY_TELINK_B9X_TRNG    entropy_b9x_trng.
 zephyr_library_sources_ifdef(CONFIG_ENTROPY_TELINK_TL323X_TRNG entropy_tl323x_trng.c)
 zephyr_library_sources_ifdef(CONFIG_ENTROPY_TELINK_TL521X_TRNG entropy_tl521x_trng.c)
 zephyr_library_sources_ifdef(CONFIG_ENTROPY_TELINK_TLX_TRNG    entropy_tlx_trng.c)
+zephyr_library_sources_ifdef(CONFIG_ENTROPY_TELINK_TL721X_TRNG entropy_tl721x_trng.c)
 zephyr_library_sources_ifdef(CONFIG_ENTROPY_TELINK_TL5X_TRNG    entropy_tl5x_trng.c)
 zephyr_library_sources_ifdef(CONFIG_ENTROPY_TELINK_W91_TRNG    entropy_w91_trng.c)
 zephyr_library_sources_ifdef(CONFIG_ENTROPY_CC13XX_CC26XX_RNG  entropy_cc13xx_cc26xx.c)

@@ -38,6 +38,7 @@ source "drivers/pwm/Kconfig.tl323x"
 source "drivers/pwm/Kconfig.tl521x"
 
 source "drivers/pwm/Kconfig.tlx"
+source "drivers/pwm/Kconfig.tl721x"
 
 source "drivers/pwm/Kconfig.w91"
 
