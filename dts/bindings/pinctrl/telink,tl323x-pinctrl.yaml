@@ -1,0 +1,35 @@
+# Copyright (c) 2026, Telink Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+    Telink TL323x-series pin controller. Controls pin function selection and
+    pin properties (bias-disable / bias-pull-down / bias-pull-up).
+
+compatible: "telink,tl323x-pinctrl"
+
+include: base.yaml
+
+properties:
+  reg:
+    required: true
+
+  pad-mul-sel:
+    type: int
+    required: true
+    description: |
+        PinMux pad_mul_sel register value. Pin functions depend on it.
+
+child-binding:
+  description: Telink TL323x pin configuration.
+  include:
+  - name: pincfg-node.yaml
+    property-allowlist:
+    - bias-disable
+    - bias-pull-down
+    - bias-pull-up
+
+  properties:
+    pinmux:
+      required: true
+      type: int
+      description: Telink TL323x pin configuration (port, pin, function).

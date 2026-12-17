@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Telink Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+config ENTROPY_TELINK_TL323X_TRNG
+	bool "Telink TL323X-series Entropy driver"
+	default y
+	depends on DT_HAS_TELINK_TL323X_TRNG_ENABLED
+	select ENTROPY_HAS_DRIVER
+	help
+	  Enable the TL323X-series Entropy driver.

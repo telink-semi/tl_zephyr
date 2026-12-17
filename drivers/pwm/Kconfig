@@ -34,6 +34,7 @@ config PWM_CAPTURE
 
 source "drivers/pwm/Kconfig.b9x"
 
+source "drivers/pwm/Kconfig.tl323x"
 source "drivers/pwm/Kconfig.tl521x"
 
 source "drivers/pwm/Kconfig.tlx"

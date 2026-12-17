@@ -145,6 +145,7 @@ source "drivers/watchdog/Kconfig.litex"
 
 source "drivers/watchdog/Kconfig.b9x"
 
+source "drivers/watchdog/Kconfig.tl323x"
 source "drivers/watchdog/Kconfig.tl521x"
 
 source "drivers/watchdog/Kconfig.tlx"

@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Telink Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+config PWM_TELINK_TL323X
+	bool "Telink Semiconductor TL323X PWM driver"
+	default y
+	depends on DT_HAS_TELINK_TL323X_PWM_ENABLED
+	help
+	  Enables Telink TL323X PWM driver.
+
+config PWM_TELINK_TL323X_MAX_CHANNELS
+	int "Maximum number of PWM channels supported by TL323X PWM"
+	default 6
+	depends on PWM_TELINK_TL323X
+	help
+	  Defines maximum number of PWM channels supported by Telink TL323X PWM hardware.

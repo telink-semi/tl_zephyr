@@ -42,7 +42,7 @@
 		pinmux = <TLX_PINMUX_SET(TLX_PORT_C, TLX_PIN_4, TL323X_FUNC_UART1_CTS_I)>;
 	};
 
-	/* PWM Channel 0 (PE4) */
+	/* PWM Channel 0 (PC1) */
 
 	pwm_ch0_pc1_default: pwm_ch0_pc1_default {
 		pinmux = <TLX_PINMUX_SET(TLX_PORT_C, TLX_PIN_1, TL323X_FUNC_PWM0)>;
