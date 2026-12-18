@@ -945,7 +945,6 @@ __attribute__((noinline)) void tl521x_init_802154_rf_hw(void)
 
 ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 {
-	wd_32k_feed();
 	tl521x_disable_pm(tlx);
 	/* check if RF is already started */
 	if (!tlx->is_started) {
@@ -970,7 +969,6 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 #else
 ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 {
-	wd_32k_feed();
 	tl521x_disable_pm(tlx);
 	/* check if RF is already started */
 	if (!tlx->is_started) {
@@ -1599,7 +1597,7 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 	}
 #if defined CONFIG_IEEE802154_TLX_OPTIMIZATION && CONFIG_IEEE802154_TLX_OPTIMIZATION
 	if (isThreadCommissioned == true) {
-		tl521x_wfi_direct(800);
+		tl521x_wfi_direct(1200);
 	}
 #endif /* CONFIG_IEEE802154_TLX_OPTIMIZATION */
 	if (k_sem_take(&tlx->tx_wait, K_MSEC(TL521X_TX_WAIT_TIME_MS)) != 0) {
