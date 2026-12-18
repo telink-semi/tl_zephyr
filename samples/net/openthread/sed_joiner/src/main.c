@@ -14,7 +14,7 @@ LOG_MODULE_REGISTER(ot_main, LOG_LEVEL_DBG);
 #include <openthread/thread.h>
 
 /* Consumed by the Telink 802.15.4 driver when
- * CONFIG_IEEE802154_TL521X_OPTIMIZATION is enabled.
+ * CONFIG_IEEE802154_TLX_OPTIMIZATION is enabled.
  */
 volatile bool isThreadCommissioned;
 
