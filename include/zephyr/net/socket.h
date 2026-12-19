@@ -1044,6 +1044,9 @@ struct ipv6_mreq {
  */
 #define IPV6_RECVPKTINFO 49
 
+/** Option which returns an in6_pktinfo structure in ancillary data */
+#define IPV6_PKTINFO 50
+
 /** RFC5014: Source address selection. */
 #define IPV6_ADDR_PREFERENCES   72
 

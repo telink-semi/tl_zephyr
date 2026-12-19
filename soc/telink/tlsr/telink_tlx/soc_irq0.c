@@ -6,7 +6,7 @@
 
 #include <zephyr/logging/log.h>
 
-LOG_MODULE_DECLARE(telink, CONFIG_KERNEL_LOG_LEVEL);
+LOG_MODULE_DECLARE(os, CONFIG_KERNEL_LOG_LEVEL);
 
 void telink_zero_isr(void)
 {
