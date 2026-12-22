@@ -184,13 +184,13 @@ static tlx_bt_host_callback_t vhci_host_cb = {
 static int hci_tlx_open(const struct device *dev, bt_hci_recv_t recv)
 {
 #if CONFIG_IEEE802154_TELINK_TLX
-	extern volatile bool tlx_rf_zigbee_250K_mode;
+	extern volatile bool rf_zigbee_250K_mode;
 
-	tlx_rf_zigbee_250K_mode = false;
+	rf_zigbee_250K_mode = false;
 #elif CONFIG_IEEE802154_TELINK_TL521X
-	extern volatile bool tl521x_rf_zigbee_250K_mode;
+	extern volatile bool rf_zigbee_250K_mode;
 
-	tl521x_rf_zigbee_250K_mode = false;
+	rf_zigbee_250K_mode = false;
 #endif
 	int status;
 
@@ -255,13 +255,13 @@ static int hci_tlx_close(const struct device *dev)
 #endif /* CONFIG_BT_HCI_HOST && CONFIG_BT_BROADCASTER */
 	tlx_bt_controller_deinit();
 #if CONFIG_IEEE802154_TELINK_TLX
-	extern volatile bool tlx_rf_zigbee_250K_mode;
+	extern volatile bool rf_zigbee_250K_mode;
 
-	tlx_rf_zigbee_250K_mode = false;
+	rf_zigbee_250K_mode = false;
 #elif CONFIG_IEEE802154_TELINK_TL521X
-	extern volatile bool tl521x_rf_zigbee_250K_mode;
+	extern volatile bool rf_zigbee_250K_mode;
 
-	tl521x_rf_zigbee_250K_mode = false;
+	rf_zigbee_250K_mode = false;
 #endif
 	return 0;
 }

@@ -5,15 +5,7 @@
  */
 #include "zb_light_cfg.h"
 #include "zb_light.h"
-#include "app.h"
 #include "stack_cfg.h"
-
-#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-/* zigbee_radio.c: runs app_proc() inside the 802.15.4 slot granted by BLE */
-extern void zigbee_pump_start(void);
-/* ieee802154_tlx.c: seeds the channel restored at every 802.15.4 window */
-extern void tlx_prepare_802154_channel(uint16_t channel);
-#endif
 
 const zdo_appIndCb_t appCbLst = {
     bdb_zdoStartDevCnf,                 //start device cnf cb
@@ -93,28 +85,4 @@ void user_init(bool isRetention)
 
     /* Initialize BDB */
     bdb_init((af_simple_descriptor_t *)&g_simpleDesc, &g_bdbCommissionSetting, &g_bdbCb, 1);
-}
-
-/*
- * Entry point used by main(): initialize the Zigbee SDK task queue and, when
- * BLE shares the radio, let the pump run app_proc() only inside the 802.15.4
- * slot granted by the BLE link layer.
- */
-void zigbee_app_start(void)
-{
-    app_init(SYSTEM_BOOT);
-
-#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-    /* Each BLE -> 802.15.4 window re-initializes the shared RF and only gets
-     * its channel back from the 802.15.4 driver's current_channel. Seed it
-     * with Zigbee's channel so the stack can receive before Thread is
-     * started (otherwise it stays on the RF reset frequency).
-     */
-    if (zb_isDeviceFactoryNew()) {
-        tlx_prepare_802154_channel(DEFAULT_CHANNEL);
-    } else {
-        tlx_prepare_802154_channel(rf_getChannel());
-    }
-    zigbee_pump_start();
-#endif
 }

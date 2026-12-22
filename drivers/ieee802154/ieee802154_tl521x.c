@@ -101,6 +101,7 @@ static struct tl521x_data data = {
 	.mac_keys = &mac_keys,
 };
 
+volatile bool rf_zigbee_250K_mode;
 #if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TL521X_OPTIMIZATION
 extern bool isThreadCommissioned;
 volatile bool isFirstCcaBeforeTx = true;
@@ -903,8 +904,6 @@ __GENERIC_SECTION(.ram_code) void tl521x_rf_isr(const void *arg)
 	}
 }
 
-volatile bool tl521x_rf_zigbee_250K_mode;
-
 #ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
 __attribute__((noinline)) void tl521x_init_802154_rf_hw(void)
 {
@@ -950,10 +949,10 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 		/* whether the Bluetooth stack task is IDLE:  0:  idle,  1:  busy */
 		/* Only wait for the insert time slot to release RF when RF is not already in
 		 * 802.15.4 mode (i.e. held by BLE). In post-join permanent mode (insert task
-		 * stopped) tlx_rf_802154_mode is always true, so skip this to avoid k_sem_take
+		 * stopped) rf_zigbee_250K_mode is always true, so skip this to avoid k_sem_take
 		 * blocking forever
 		 */
-		if (!tlksdk_thd_checkIsInsertTask1() && !tlx_rf_802154_mode) {
+		if (!tlksdk_thd_checkIsInsertTask1() && !rf_zigbee_250K_mode) {
 			/* LOG_ERR("tlx ble busy"); */
 			k_sem_take(&ieee802154_task_ready_sem, K_FOREVER);
 			/* LOG_ERR("tlx ieee802154 task ready sem"); */
@@ -976,7 +975,7 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 		irq_connect_dynamic(DT_INST_IRQN(0), DT_INST_IRQ(0, priority), tl521x_rf_isr, NULL,
 				    0);
 #endif /* CONFIG_DYNAMIC_INTERRUPTS */
-		if (!tl521x_rf_zigbee_250K_mode) {
+		if (!rf_zigbee_250K_mode) {
 			if (tlx->rf_mode_154 == false) {
 				if (tl_rf_is_inited()) {
 					rf_baseband_reset();
@@ -989,7 +988,7 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 			}
 			rf_mode_init();
 			rf_set_zigbee_250K_mode();
-			tl521x_rf_zigbee_250K_mode = true;
+			rf_zigbee_250K_mode = true;
 		}
 		rf_set_rx_maxlen(144);
 		rf_set_tx_dma(1, TL521X_TRX_LENGTH);
@@ -1022,7 +1021,7 @@ ALWAYS_INLINE static int tl521x_stop_radio(struct tl521x_data *tlx)
 	/* check if RF is already stopped */
 	if (tlx->is_started) {
 #ifdef CONFIG_IEEE802154_TL521X_BLE_COEXIST
-		if (!tlksdk_thd_checkIsInsertTask1() && !tlx_rf_802154_mode) {
+		if (!tlksdk_thd_checkIsInsertTask1() && !rf_zigbee_250K_mode) {
 			/* LOG_ERR("tlx ble busy"); */
 			k_sem_take(&ieee802154_task_ready_sem, K_FOREVER);
 			/* LOG_ERR("tlx ieee802154 task ready sem"); */
@@ -1041,7 +1040,7 @@ ALWAYS_INLINE static int tl521x_stop_radio(struct tl521x_data *tlx)
 		rf_radio_reset();
 		rf_reset_dma();
 		rf_baseband_reset();
-		tl521x_rf_zigbee_250K_mode = false;
+		rf_zigbee_250K_mode = false;
 #endif /* CONFIG_PM_DEVICE */
 		tlx->is_started = false;
 	}

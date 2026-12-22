@@ -89,11 +89,11 @@ int main(void)
 	openthread_state_changed_cb_register(openthread_get_default_context(), &ot_state_cahnge);
 
 #ifdef CONFIG_ZIGBEE_ENABLE
-	extern void zigbee_app_start(void);
+	extern void zigbee_init(void);
 	/* Initialize the Zigbee SDK and start the slot-driven pump. This must
 	 * happen before bt_le_task_init(), which never returns.
 	 */
-	zigbee_app_start();
+	zigbee_init();
 #endif
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
