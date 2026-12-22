@@ -740,7 +740,10 @@ __GENERIC_SECTION(.ram_code) static void tl521x_rf_rx_isr(void)
 	shouldPowerDownRFEarly = false;
 #endif
 
-	dma_chn_dis(DMA1);
+	/* Stop the RF RX DMA: its destination is rx_buffer, so a frame arriving
+	 * while this one is parsed must not overwrite it.
+	 */
+	rf_dma_chn_dis(RF_RX_DMA);
 
 	if (!rf_zigbee_packet_crc_ok(tlx->rx_buffer)) {
 		reason = IEEE802154_RX_FAIL_NOT_RECEIVED;
@@ -855,7 +858,7 @@ exit:
 #endif
 	{
 		rf_set_rxmode();
-		dma_chn_en(DMA1);
+		rf_dma_chn_en(RF_RX_DMA);
 	}
 }
 

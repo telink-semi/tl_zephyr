@@ -820,7 +820,10 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_rx_isr(void)
 	shouldPowerDownRFEarly = false;
 #endif
 
-	dma_chn_dis(DMA1);
+	/* Stop the RF RX DMA: its destination is rx_buffer, so a frame arriving
+	 * while this one is parsed must not overwrite it.
+	 */
+	rf_dma_chn_dis(RF_RX_DMA);
 
 #if defined(CONFIG_ZIGBEE_ENABLE)
 	bool acked = false;
@@ -828,13 +831,14 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_rx_isr(void)
 	zigbee_rx_handler(tlx->rx_buffer, &acked);
 #if defined(CONFIG_NET_L2_OPENTHREAD)
 	/*
-	 * Thread 还没启动时，射频归 Zigbee 独占：Zigbee 处理完直接返回，
-	 * 不再把这帧交给 net stack，避免 OpenThread 收完包后
-	 * otPlatRadioSleep() -> stop() 把共享射频关掉。
+	 * Before Thread is started, Zigbee owns the radio: return right after
+	 * Zigbee handled the frame instead of passing it to the net stack.
+	 * Otherwise OpenThread would process it, call otPlatRadioSleep() ->
+	 * stop() and turn the shared radio off.
 	 */
 	if (!tlx_thread_is_working()) {
 		rf_set_rxmode();
-		dma_chn_en(DMA1);
+		rf_dma_chn_en(RF_RX_DMA);
 		return;
 	}
 #endif /* CONFIG_NET_L2_OPENTHREAD */
@@ -953,7 +957,7 @@ exit:
 #endif
 	{
 		rf_set_rxmode();
-		dma_chn_en(DMA1);
+		rf_dma_chn_en(RF_RX_DMA);
 	}
 }
 
@@ -973,13 +977,14 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_tx_isr(void)
 	zigbee_tx_handler();
 #if defined(CONFIG_NET_L2_OPENTHREAD)
 	/*
-	 * Thread 还没启动时，射频归 Zigbee 独占：Zigbee 处理完直接返回，
-	 * 不再把这帧交给 net stack，避免 OpenThread 收完包后
-	 * otPlatRadioSleep() -> stop() 把共享射频关掉。
+	 * Before Thread is started, Zigbee owns the radio: return right after
+	 * Zigbee handled the frame instead of passing it to the net stack.
+	 * Otherwise OpenThread would process it, call otPlatRadioSleep() ->
+	 * stop() and turn the shared radio off.
 	 */
 	if (!tlx_thread_is_working()) {
 		rf_set_rxmode();
-		dma_chn_en(DMA1);
+		rf_dma_chn_en(RF_RX_DMA);
 		return;
 	}
 #endif /* CONFIG_NET_L2_OPENTHREAD */
