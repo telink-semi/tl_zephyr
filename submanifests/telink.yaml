@@ -42,5 +42,5 @@ manifest:
 
     - name: telink_pn532
       url: https://github.com/telink-semi/tl_pn532
-      revision: c1843af4c06fad41cc2ed2fe79de0c8e61fd2bcb
+      revision: 914d9d1f73ba3a2dd0eb5a4fa4a77a2ac66b1561
       path: modules/telink/pn532
