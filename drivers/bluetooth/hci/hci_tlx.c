@@ -19,6 +19,16 @@ LOG_MODULE_REGISTER(bt_hci_driver_tlx);
 #define HCI_ACL                 0x02
 #define HCI_EVT                 0x04
 
+/* rf_250k_phy_ready tells the 802.15.4 driver whether its 250K PHY is still
+ * programmed. Only the non-coexisting driver path reads it: when the RF is
+ * time-shared with BLE the PHY is re-initialised on every grant window. The
+ * latch is defined by the 802.15.4 driver, so it may not exist at all.
+ */
+#if (CONFIG_IEEE802154_TELINK_TLX && !CONFIG_IEEE802154_TLX_BLE_COEXIST) ||                        \
+	(CONFIG_IEEE802154_TELINK_TL521X && !CONFIG_IEEE802154_TL521X_BLE_COEXIST)
+#define HCI_TLX_RF_250K_LATCH
+#endif
+
 static K_SEM_DEFINE(hci_send_sem, 1, 1);
 static const struct device *hci_dev;
 static bt_hci_recv_t hci_recv;
@@ -183,14 +193,10 @@ static tlx_bt_host_callback_t vhci_host_cb = {
 
 static int hci_tlx_open(const struct device *dev, bt_hci_recv_t recv)
 {
-#if CONFIG_IEEE802154_TELINK_TLX
-	extern volatile bool rf_zigbee_250K_mode;
+#ifdef HCI_TLX_RF_250K_LATCH
+	extern volatile bool rf_250k_phy_ready;
 
-	rf_zigbee_250K_mode = false;
-#elif CONFIG_IEEE802154_TELINK_TL521X
-	extern volatile bool rf_zigbee_250K_mode;
-
-	rf_zigbee_250K_mode = false;
+	rf_250k_phy_ready = false;
 #endif
 	int status;
 
@@ -254,14 +260,10 @@ static int hci_tlx_close(const struct device *dev)
 	bt_le_adv_stop();
 #endif /* CONFIG_BT_HCI_HOST && CONFIG_BT_BROADCASTER */
 	tlx_bt_controller_deinit();
-#if CONFIG_IEEE802154_TELINK_TLX
-	extern volatile bool rf_zigbee_250K_mode;
+#ifdef HCI_TLX_RF_250K_LATCH
+	extern volatile bool rf_250k_phy_ready;
 
-	rf_zigbee_250K_mode = false;
-#elif CONFIG_IEEE802154_TELINK_TL521X
-	extern volatile bool rf_zigbee_250K_mode;
-
-	rf_zigbee_250K_mode = false;
+	rf_250k_phy_ready = false;
 #endif
 	return 0;
 }
