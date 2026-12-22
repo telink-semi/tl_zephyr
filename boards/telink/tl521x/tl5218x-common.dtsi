@@ -75,7 +75,7 @@
 		};
 		key_3: button_3 {
 			label = "User KEY3";
-			gpios = <&gpiob 7 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+			gpios = <&gpioa 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		key_4: button_4 {
 			label = "User KEY4";
@@ -87,17 +87,14 @@
 		};
 	};
 
-	/* A0: PA0/PA1 share the RX IF buffer output and cannot be used as
-	 * key inputs. KEY3 is routed to PB7 until A1 silicon is available.
-	 * Short TL_Key3 to ground.
-	 */
+	/* Short TL_Key3 (J6 pin 21) to ground */
 	key_pool {
 		compatible = "gpio-keys";
 
 		inp {
 			gpios = <&gpioc 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
 				<&gpioc 3 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
-				<&gpiob 7 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
+				<&gpioa 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
 				<&gpiob 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 	};
@@ -106,7 +103,7 @@
 		compatible = "gpio-keys";
 
 		col {
-			gpios = <&gpiob 7 GPIO_ACTIVE_HIGH>,
+			gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>,
 				<&gpiob 2 GPIO_ACTIVE_HIGH>;
 		};
 
