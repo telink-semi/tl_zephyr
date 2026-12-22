@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL721X
+#if CONFIG_SOC_RISCV_TELINK_TL321X
 #include "driver.h"
 #endif
 
@@ -721,7 +721,7 @@ static int usb_irq_init(void)
 				FLD_CTRL_EP_AUTO_FEAT | FLD_CTRL_EP_AUTO_STD);
 	usbhw_set_eps_irq_mask(FLD_USB_EDP5_IRQ | FLD_USB_EDP6_IRQ);
 
-#if CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL321X
+#if CONFIG_SOC_RISCV_TELINK_TL321X
 	usbhw_set_irq_mask(USB_IRQ_RESET_MASK | USB_IRQ_SUSPEND_MASK |
 				USB_IRQ_SETUP_MASK | USB_IRQ_DATA_MASK | USB_IRQ_STATUS_MASK);
 #endif
@@ -1584,7 +1584,7 @@ static void usbd_work_handler(struct k_msgq *event_msgq)
 static int usb_init(void)
 {
 	reg_wakeup_en = 0;
-#if CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL321X
+#if CONFIG_SOC_RISCV_TELINK_TL321X
 	usbhw_init();
 	usbhw_set_ctrl_ep_size(SIZE_64_BYTE);
 #endif

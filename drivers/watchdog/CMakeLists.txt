@@ -57,6 +57,7 @@ zephyr_library_sources_ifdef(CONFIG_WDT_TELINK_B9X wdt_b9x.c)
 zephyr_library_sources_ifdef(CONFIG_WDT_TELINK_TL323X wdt_tl323x.c)
 zephyr_library_sources_ifdef(CONFIG_WDT_TELINK_TL521X wdt_tl521x.c)
 zephyr_library_sources_ifdef(CONFIG_WDT_TELINK_TLX wdt_tlx.c)
+zephyr_library_sources_ifdef(CONFIG_WDT_TELINK_TL721X wdt_tl721x.c)
 zephyr_library_sources_ifdef(CONFIG_WDT_TELINK_W91 wdt_w91.c)
 zephyr_library_sources_ifdef(CONFIG_WDT_SHELL wdt_shell.c)
 

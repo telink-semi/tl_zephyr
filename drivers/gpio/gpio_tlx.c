@@ -15,10 +15,8 @@
 
 #include <string.h>
 
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-#define GPIO_IRQ_REG reg_gpio_irq_ctrl
-#include "gpio.h"
-#elif CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+
 #define GPIO_IRQ_REG          reg_gpio_irq_ctrl
 #define GPIO_IRQ_LEVEL_REG    reg_gpio_irq_level
 #define GPIO_IRQ_SRC_MASK_REG reg_gpio_irq_src_mask
@@ -59,34 +57,33 @@
 /* Check that gpio is port C */
 #define IS_PORT_C(gpio) ((uint32_t)gpio == DT_REG_ADDR(DT_NODELABEL(gpioc)))
 
-#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+
 /* Check that gpio is port B */
 #define IS_PORT_B(gpio) ((uint32_t)gpio == DT_REG_ADDR(DT_NODELABEL(gpiob)))
-#elif CONFIG_SOC_RISCV_TELINK_TL721X
-/* Check that gpio is port D */
-#define IS_PORT_D(gpio) ((uint32_t)gpio == DT_REG_ADDR(DT_NODELABEL(gpiod)))
 #endif
 
 /* Check that gpio is port F */
-#if CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL321X ||                            \
-	CONFIG_SOC_RISCV_TELINK_TL322X
+#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 #define IS_PORT_F(gpio) ((uint32_t)gpio == DT_REG_ADDR(DT_NODELABEL(gpiof)))
 #else
 #define IS_PORT_F(gpio) 0
 #endif
 
 /* Check that gpio is port G */
-#if CONFIG_SOC_RISCV_TELINK_TL321X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X
+
 #define IS_PORT_G(gpio) 0
-#elif CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL322X
+#elif CONFIG_SOC_RISCV_TELINK_TL322X
 #define IS_PORT_G(gpio) ((uint32_t)gpio == DT_REG_ADDR(DT_NODELABEL(gpiog)))
 #endif
 
 /* Check that gpio is port H & I */
-#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL721X
+#if CONFIG_SOC_RISCV_TELINK_TL321X
 #define IS_PORT_H(gpio) 0
 #define IS_PORT_I(gpio) 0
-#elif CONFIG_SOC_RISCV_TELINK_TL322X
+#elif  CONFIG_SOC_RISCV_TELINK_TL322X
+
 #define IS_PORT_H(gpio) ((uint32_t)gpio == DT_REG_ADDR(DT_NODELABEL(gpioh)))
 #define IS_PORT_I(gpio) ((uint32_t)gpio == DT_REG_ADDR(DT_NODELABEL(gpioi)))
 #endif
@@ -98,14 +95,9 @@
 #define PIN_NUM_MAX ((uint8_t)7u)
 
 /* IRQ Enable registers */
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-#define reg_irq_risc0_en(i) REG_ADDR8(0x140c08 + (i << 4))
-#define reg_irq_risc1_en(i) REG_ADDR8(0x140c09 + (i << 4))
-#endif
 
 /* GPIO Wakeup Enable registers */
-#if CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL321X ||                            \
-	CONFIG_SOC_RISCV_TELINK_TL322X
+#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 #define reg_wakeup_trig_pol_base 0x3f
 #define reg_wakeup_trig_en_base  0x45
 
@@ -125,10 +117,8 @@
 #define INTR_FALLING_EDGE ((uint8_t)1u)
 
 /* Supported IRQ numbers */
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-#define IRQ_GPIO2_RISC0 ((uint8_t)26u)
-#define IRQ_GPIO2_RISC1 ((uint8_t)27u)
-#elif CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+
 #define IRQ_GPIO0 ((uint8_t)34u)
 #define IRQ_GPIO1 ((uint8_t)35u)
 #define IRQ_GPIO2 ((uint8_t)36u)
@@ -140,26 +130,8 @@
 #endif
 
 /* tlx GPIO registers structure */
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-struct gpio_tlx_t {
-	uint8_t input;         /* Input: read GPI input */
-	uint8_t ie;            /* IE: input enable, high active. 1: enable, 0: disable */
-	uint8_t oen;           /* OEN: output enable, low active. 0: enable, 1: disable */
-	uint8_t rsvd0;         /* reserve */
-	uint8_t polarity;      /* Polarity: interrupt polarity: rising, falling */
-	uint8_t ds;            /* DS: drive strength. 1: maximum (default), 0: minimal */
-	uint8_t actas_gpio;    /* Act as GPIO: enable (1) or disable (0) GPIO function */
-	uint8_t irq_en;        /* IRQ_EN:GPIO interrupt */
-	uint8_t irq_risc0_en;  /* IRQ_RISC0_EN:GPIO2RISC[0] interrupt */
-	uint8_t irq_risc1_en;  /* IRQ_RISC1_EN:GPIO2RISC[1] interrupt */
-	uint8_t pulldown;      /* PULLDOWN: */
-	uint8_t pullup;        /* PULLDOWN: */
-	uint8_t output;        /* Output: GPIO output set */
-	uint8_t output_clr;    /* Output: GPIO output clear */
-	uint8_t output_toggle; /* Output: GPIO output toggle */
-	uint8_t rsvd2;         /* reserve */
-};
-#elif CONFIG_SOC_RISCV_TELINK_TL321X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X
+
 struct gpio_tlx_t {
 	uint8_t input;         /* Input: read GPI input */
 	uint8_t ie;            /* IE: input enable, high active. 1: enable, 0: disable */
@@ -178,7 +150,8 @@ struct gpio_tlx_t {
 	uint8_t irq6;          /* IRQ_EN:GPIO interrupt */
 	uint8_t irq7;          /* IRQ_EN:GPIO interrupt */
 };
-#elif CONFIG_SOC_RISCV_TELINK_TL322X
+#elif  CONFIG_SOC_RISCV_TELINK_TL322X
+
 struct gpio_tlx_t {
 	uint8_t input;         /* Input: read GPI input */
 	uint8_t ie;            /* IE: input enable, high active. 1: enable, 0: disable */
@@ -228,16 +201,8 @@ struct gpio_tlx_config {
 	void (*pirq_connect)(void);
 };
 
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-struct gpio_tlx_retention_data {
-	struct gpio_tlx_t gpio_tlx_periph_config;
-	uint8_t gpio_tlx_irq_conf;
-	uint8_t analog_in_conf;
-	uint8_t analog_pupd_conf[2];
-	uint8_t risc0_irq_conf;
-	uint8_t risc1_irq_conf;
-};
-#elif CONFIG_SOC_RISCV_TELINK_TL322X
+#if  CONFIG_SOC_RISCV_TELINK_TL322X
+
 struct gpio_tlx_retention_data {
 	struct gpio_tlx_t gpio_tlx_periph_config;
 	struct gpio_tlx_irq_regs irq_regs;
@@ -247,7 +212,8 @@ struct gpio_tlx_retention_data {
 	uint8_t level_irq_conf;
 	uint8_t src_mask_irq_conf;
 };
-#elif CONFIG_SOC_RISCV_TELINK_TL321X
+#elif  CONFIG_SOC_RISCV_TELINK_TL321X
+
 struct gpio_tlx_retention_data {
 	struct gpio_tlx_t gpio_tlx_periph_config;
 	uint8_t gpio_tlx_irq_conf;
@@ -308,17 +274,8 @@ static inline void gpio_tlx_irq_en_set(const struct device *dev, gpio_pin_t pin)
 
 	volatile struct gpio_tlx_t *gpio = GET_GPIO(dev);
 
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-	if (irq == IRQ_GPIO) {
-		BM_SET(gpio->irq_en, BIT(pin));
-	} else if (irq == IRQ_GPIO2_RISC0) {
-		BM_SET(reg_irq_risc0_en(GET_PORT_NUM(gpio)), BIT(pin));
-	} else if (irq == IRQ_GPIO2_RISC1) {
-		BM_SET(reg_irq_risc1_en(GET_PORT_NUM(gpio)), BIT(pin));
-	} else {
-		__ASSERT(false, "Not supported GPIO IRQ number.");
-	}
-#elif CONFIG_SOC_RISCV_TELINK_TL321X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X
+
 	if (irq == IRQ_GPIO0) {
 		BM_SET(gpio->irq0, BIT(pin));
 	} else if (irq == IRQ_GPIO1) {
@@ -338,7 +295,8 @@ static inline void gpio_tlx_irq_en_set(const struct device *dev, gpio_pin_t pin)
 	} else {
 		__ASSERT(false, "Not supported GPIO IRQ number.");
 	}
-#elif CONFIG_SOC_RISCV_TELINK_TL322X
+#elif  CONFIG_SOC_RISCV_TELINK_TL322X
+
 	uint16_t gpio_pin_elem = (GET_PORT_NUM(gpio) << 8) | pin;
 
 	if (irq == IRQ_GPIO0) {
@@ -369,15 +327,8 @@ static inline void gpio_tlx_irq_en_clr(const struct device *dev, gpio_pin_t pin)
 	uint8_t irq = GET_IRQ_NUM(dev);
 	volatile struct gpio_tlx_t *gpio = GET_GPIO(dev);
 
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-	if (irq == IRQ_GPIO) {
-		BM_CLR(gpio->irq_en, BIT(pin));
-	} else if (irq == IRQ_GPIO2_RISC0) {
-		BM_CLR(reg_irq_risc0_en(GET_PORT_NUM(gpio)), BIT(pin));
-	} else if (irq == IRQ_GPIO2_RISC1) {
-		BM_CLR(reg_irq_risc1_en(GET_PORT_NUM(gpio)), BIT(pin));
-	}
-#elif CONFIG_SOC_RISCV_TELINK_TL321X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X
+
 	if (irq == IRQ_GPIO0) {
 		BM_CLR(gpio->irq0, BIT(pin));
 	} else if (irq == IRQ_GPIO1) {
@@ -395,7 +346,8 @@ static inline void gpio_tlx_irq_en_clr(const struct device *dev, gpio_pin_t pin)
 	} else if (irq == IRQ_GPIO7) {
 		BM_CLR(gpio->irq7, BIT(pin));
 	}
-#elif CONFIG_SOC_RISCV_TELINK_TL322X
+#elif  CONFIG_SOC_RISCV_TELINK_TL322X
+
 	uint16_t gpio_pin_elem = (GET_PORT_NUM(gpio) << 8) | pin;
 
 	if (irq == IRQ_GPIO0) {
@@ -431,15 +383,8 @@ static inline uint8_t gpio_tlx_irq_en_get(const struct device *dev)
 	uint8_t irq = GET_IRQ_NUM(dev);
 	volatile struct gpio_tlx_t *gpio = GET_GPIO(dev);
 
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-	if (irq == IRQ_GPIO) {
-		status = gpio->irq_en;
-	} else if (irq == IRQ_GPIO2_RISC0) {
-		status = reg_irq_risc0_en(GET_PORT_NUM(gpio));
-	} else if (irq == IRQ_GPIO2_RISC1) {
-		status = reg_irq_risc1_en(GET_PORT_NUM(gpio));
-	}
-#elif CONFIG_SOC_RISCV_TELINK_TL321X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X
+
 	if (irq == IRQ_GPIO0) {
 		status = gpio->irq0;
 	} else if (irq == IRQ_GPIO1) {
@@ -457,7 +402,8 @@ static inline uint8_t gpio_tlx_irq_en_get(const struct device *dev)
 	} else if (irq == IRQ_GPIO7) {
 		status = gpio->irq7;
 	}
-#elif CONFIG_SOC_RISCV_TELINK_TL322X
+#elif  CONFIG_SOC_RISCV_TELINK_TL322X
+
 	uint16_t gpio_pin_elem = (GET_PORT_NUM(gpio) << 8);
 
 	if (irq == IRQ_GPIO0) {
@@ -484,18 +430,8 @@ static inline uint8_t gpio_tlx_irq_en_get(const struct device *dev)
 /* Clear IRQ Status bit */
 static inline void gpio_tlx_irq_status_clr(uint8_t irq)
 {
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-	gpio_irq_status_e status = 0;
+#if  CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 
-	if (irq == IRQ_GPIO) {
-		status = FLD_GPIO_IRQ_CLR;
-	} else if (irq == IRQ_GPIO2_RISC0) {
-		status = FLD_GPIO_IRQ_GPIO2RISC0_CLR;
-	} else if (irq == IRQ_GPIO2_RISC1) {
-		status = FLD_GPIO_IRQ_GPIO2RISC1_CLR;
-	}
-	reg_gpio_irq_clr = status;
-#elif CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 	gpio_irq_e status = 0;
 
 	if (irq == IRQ_GPIO0) {
@@ -528,38 +464,8 @@ void gpio_tlx_irq_set(const struct device *dev, gpio_pin_t pin, uint8_t trigger_
 	uint8_t irq_prioriy = GET_IRQ_PRIORITY(dev);
 	volatile struct gpio_tlx_t *gpio = GET_GPIO(dev);
 
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-	/* Get level and mask based on IRQ number */
-	if (irq_num == IRQ_GPIO) {
-		irq_lvl = FLD_GPIO_IRQ_LVL_GPIO;
-		irq_mask = FLD_GPIO_IRQ_MASK_GPIO;
-	} else if (irq_num == IRQ_GPIO2_RISC0) {
-		irq_lvl = FLD_GPIO_IRQ_LVL_GPIO2RISC0;
-		irq_mask = FLD_GPIO_IRQ_MASK_GPIO2RISC0;
-	} else if (irq_num == IRQ_GPIO2_RISC1) {
-		irq_lvl = FLD_GPIO_IRQ_LVL_GPIO2RISC1;
-		irq_mask = FLD_GPIO_IRQ_MASK_GPIO2RISC1;
-	}
+#if  CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 
-	/* Set polarity and level */
-	switch (trigger_type) {
-	case INTR_RISING_EDGE:
-		BM_CLR(gpio->polarity, BIT(pin));
-		BM_CLR(GPIO_IRQ_REG, irq_lvl);
-		break;
-
-	case INTR_FALLING_EDGE:
-		BM_SET(gpio->polarity, BIT(pin));
-		BM_CLR(GPIO_IRQ_REG, irq_lvl);
-		break;
-	}
-
-	if (irq_num == IRQ_GPIO) {
-		reg_gpio_irq_ctrl |= FLD_GPIO_CORE_INTERRUPT_EN;
-	}
-	gpio_tlx_irq_status_clr(irq_num);
-	BM_SET(GPIO_IRQ_REG, irq_mask);
-#elif CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 	gpio_tlx_irq_status_clr(irq_num);
 
 	/* Get level and mask based on IRQ number */
@@ -630,15 +536,13 @@ static void gpio_tlx_up_down_res_set(volatile struct gpio_tlx_t *gpio, gpio_pin_
 
 	pin = BIT(pin);
 	val = up_down_res & 0x03;
-#if CONFIG_SOC_RISCV_TELINK_TL321X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X
+
 	if ((IS_PORT_F(gpio)) || (IS_PORT_G(gpio))) {
 		return;
 	}
-#elif CONFIG_SOC_RISCV_TELINK_TL721X
-	if ((IS_PORT_G(gpio))) {
-		return;
-	}
-#elif CONFIG_SOC_RISCV_TELINK_TL322X
+#elif  CONFIG_SOC_RISCV_TELINK_TL322X
+
 	if (IS_PORT_I(gpio)) {
 		return;
 	}
@@ -686,12 +590,10 @@ static void gpio_tlx_config_in_out(volatile struct gpio_tlx_t *gpio, gpio_pin_t 
 	/* Port C and D Input Enable registers are located in another place: analog */
 	if (IS_PORT_C(gpio)) {
 		ie_addr = areg_gpio_pc_ie;
-#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+
 	} else if (IS_PORT_B(gpio) && ((pin >= 4) && (pin <= 7))) {
 		ie_addr = areg_gpio_pb_ie;
-#elif CONFIG_SOC_RISCV_TELINK_TL721X
-	} else if (IS_PORT_D(gpio)) {
-		ie_addr = areg_gpio_pd_ie;
 #endif
 	}
 
@@ -746,8 +648,8 @@ static int gpio_tlx_pin_configure(const struct device *dev, gpio_pin_t pin, gpio
 		return -ENOTSUP;
 	}
 
-#if CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL321X
-	/* Avoid pulls in TL721X SoC in PF[0:5] due to silicone limitation */
+#if CONFIG_SOC_RISCV_TELINK_TL321X
+	/* Avoid pulls in TL321X SoC in PF[0:5] due to silicon limitation */
 	if (IS_PORT_F(gpio) && (flags & (GPIO_PULL_UP | GPIO_PULL_DOWN)) && (pin != 6) &&
 	    (pin != 7)) {
 		return -ENOTSUP;
@@ -788,8 +690,7 @@ static int gpio_tlx_port_set_masked_raw(const struct device *dev, gpio_port_pins
 					gpio_port_value_t value)
 {
 	volatile struct gpio_tlx_t *gpio = GET_GPIO(dev);
-#if CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL321X ||                            \
-	CONFIG_SOC_RISCV_TELINK_TL322X
+#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 	gpio->output_clr = (mask);
 	gpio->output = (value & mask);
 #endif
@@ -800,8 +701,7 @@ static int gpio_tlx_port_set_masked_raw(const struct device *dev, gpio_port_pins
 static int gpio_tlx_port_set_bits_raw(const struct device *dev, gpio_port_pins_t mask)
 {
 	volatile struct gpio_tlx_t *gpio = GET_GPIO(dev);
-#if CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL321X ||                            \
-	CONFIG_SOC_RISCV_TELINK_TL322X
+#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 	gpio->output = (mask);
 #endif
 	return 0;
@@ -811,8 +711,7 @@ static int gpio_tlx_port_set_bits_raw(const struct device *dev, gpio_port_pins_t
 static int gpio_tlx_port_clear_bits_raw(const struct device *dev, gpio_port_pins_t mask)
 {
 	volatile struct gpio_tlx_t *gpio = GET_GPIO(dev);
-#if CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL321X ||                            \
-	CONFIG_SOC_RISCV_TELINK_TL322X
+#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 	gpio->output_clr = (mask);
 #endif
 	return 0;
@@ -822,8 +721,7 @@ static int gpio_tlx_port_clear_bits_raw(const struct device *dev, gpio_port_pins
 static int gpio_tlx_port_toggle_bits(const struct device *dev, gpio_port_pins_t mask)
 {
 	volatile struct gpio_tlx_t *gpio = GET_GPIO(dev);
-#if CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL321X ||                            \
-	CONFIG_SOC_RISCV_TELINK_TL322X
+#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 	uint8_t bits = (mask & 0xff);
 
 	gpio->output_toggle = bits;
@@ -833,8 +731,8 @@ static int gpio_tlx_port_toggle_bits(const struct device *dev, gpio_port_pins_t 
 }
 
 /* API implementation: interrupts handler */
-#if IS_INST_IRQ_EN(0) || IS_INST_IRQ_EN(1) || IS_INST_IRQ_EN(2) || IS_INST_IRQ_EN(3) ||            \
-	IS_INST_IRQ_EN(4) || IS_INST_IRQ_EN(5) || IS_INST_IRQ_EN(6) || IS_INST_IRQ_EN(7) ||        \
+#if IS_INST_IRQ_EN(0) || IS_INST_IRQ_EN(1) || IS_INST_IRQ_EN(2) || IS_INST_IRQ_EN(3) || \
+	IS_INST_IRQ_EN(4) || IS_INST_IRQ_EN(5) || IS_INST_IRQ_EN(6) || IS_INST_IRQ_EN(7) || \
 	IS_INST_IRQ_EN(8)
 static void gpio_tlx_irq_handler(const struct device *dev)
 {
@@ -962,27 +860,15 @@ static int gpio_tlx_pm_action(const struct device *dev, enum pm_device_action ac
 
 		if (pm_has_resumed_from_deep_sleep_retention()) {
 /* Disable interrupts before restoring GPIO from sleep */
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-			if (irq_num == IRQ_GPIO) {
-				BM_CLR(GPIO_IRQ_REG, FLD_GPIO_CORE_INTERRUPT_EN);
-			} else if (irq_num == IRQ_GPIO2_RISC0) {
-				BM_CLR(GPIO_IRQ_REG, FLD_GPIO_CORE_INTERRUPT_EN);
-			} else if (irq_num == IRQ_GPIO2_RISC1) {
-				BM_CLR(GPIO_IRQ_REG, FLD_GPIO_CORE_INTERRUPT_EN);
-			}
-#endif
 			memcpy(gpio, &data->gpio_tlx_retention.gpio_tlx_periph_config,
 			       sizeof(data->gpio_tlx_retention.gpio_tlx_periph_config));
 			if (IS_PORT_C(gpio)) {
 				analog_write_reg8(areg_gpio_pc_ie,
 						  data->gpio_tlx_retention.analog_in_conf);
-#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+
 			} else if (IS_PORT_B(gpio)) {
 				analog_write_reg8(areg_gpio_pb_ie,
-						  data->gpio_tlx_retention.analog_in_conf);
-#elif CONFIG_SOC_RISCV_TELINK_TL721X
-			} else if (IS_PORT_D(gpio)) {
-				analog_write_reg8(areg_gpio_pd_ie,
 						  data->gpio_tlx_retention.analog_in_conf);
 #endif
 			}
@@ -999,12 +885,8 @@ static int gpio_tlx_pm_action(const struct device *dev, enum pm_device_action ac
 			}
 
 			reg_gpio_irq_ctrl = data->gpio_tlx_retention.gpio_tlx_irq_conf;
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-			reg_irq_risc0_en(GET_PORT_NUM(gpio)) =
-				data->gpio_tlx_retention.risc0_irq_conf;
-			reg_irq_risc1_en(GET_PORT_NUM(gpio)) =
-				data->gpio_tlx_retention.risc1_irq_conf;
-#elif CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+
 			GPIO_IRQ_LEVEL_REG = data->gpio_tlx_retention.level_irq_conf;
 			GPIO_IRQ_SRC_MASK_REG = data->gpio_tlx_retention.src_mask_irq_conf;
 #endif
@@ -1032,21 +914,17 @@ static int gpio_tlx_pm_action(const struct device *dev, enum pm_device_action ac
 		       sizeof(data->gpio_tlx_retention.irq_regs));
 #endif
 
-#if CONFIG_SOC_RISCV_TELINK_TL721X
-		data->gpio_tlx_retention.risc0_irq_conf = reg_irq_risc0_en(GET_PORT_NUM(gpio));
-		data->gpio_tlx_retention.risc1_irq_conf = reg_irq_risc1_en(GET_PORT_NUM(gpio));
-#elif CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+
 		data->gpio_tlx_retention.level_irq_conf = GPIO_IRQ_LEVEL_REG;
 		data->gpio_tlx_retention.src_mask_irq_conf = GPIO_IRQ_SRC_MASK_REG;
 #endif
 		if (IS_PORT_C(gpio)) {
 			data->gpio_tlx_retention.analog_in_conf = analog_read_reg8(areg_gpio_pc_ie);
-#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+#if  CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
+
 		} else if (IS_PORT_B(gpio)) {
 			data->gpio_tlx_retention.analog_in_conf = analog_read_reg8(areg_gpio_pb_ie);
-#elif CONFIG_SOC_RISCV_TELINK_TL721X
-		} else if (IS_PORT_D(gpio)) {
-			data->gpio_tlx_retention.analog_in_conf = analog_read_reg8(areg_gpio_pd_ie);
 #endif
 		}
 		if (IS_PORT_F(gpio)) {
@@ -1140,8 +1018,7 @@ static void gpio_tlx_irq_connect_4(void)
 }
 #endif
 
-#if CONFIG_SOC_RISCV_TELINK_TL721X || CONFIG_SOC_RISCV_TELINK_TL321X ||                            \
-	CONFIG_SOC_RISCV_TELINK_TL322X
+#if CONFIG_SOC_RISCV_TELINK_TL321X || CONFIG_SOC_RISCV_TELINK_TL322X
 /* If instance 5 is present and has interrupt enabled, connect IRQ */
 #if DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) > 5
 static void gpio_tlx_irq_connect_5(void)

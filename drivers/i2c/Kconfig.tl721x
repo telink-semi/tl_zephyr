@@ -1,0 +1,9 @@
+# Copyright (c) 2024 Telink Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+config I2C_TELINK_TL721X
+	bool "Telink Semiconductor TL721X I2C driver"
+	default y
+	depends on DT_HAS_TELINK_TL721X_I2C_ENABLED
+	help
+	  Enables Telink TL721X I2C driver.
