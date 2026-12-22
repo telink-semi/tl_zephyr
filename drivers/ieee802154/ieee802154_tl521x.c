@@ -964,10 +964,10 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 		/* whether the Bluetooth stack task is IDLE:  0:  idle,  1:  busy */
 		/* Only wait for the insert time slot to release RF when RF is not already in
 		 * 802.15.4 mode (i.e. held by BLE). In post-join permanent mode (insert task
-		 * stopped) tlx_rf_zigbee_250K_mode is always true, so skip this to avoid k_sem_take
+		 * stopped) rf_802154_granted is always true, so skip this to avoid k_sem_take
 		 * blocking forever
 		 */
-		if (!tlksdk_thd_checkIsInsertTask1() && !tlx_rf_zigbee_250K_mode) {
+		if (!tlksdk_thd_checkIsInsertTask1() && !rf_802154_granted) {
 			/* LOG_ERR("tlx ble busy"); */
 			k_sem_take(&ieee802154_task_ready_sem, K_FOREVER);
 			/* LOG_ERR("tlx ieee802154 task ready sem"); */

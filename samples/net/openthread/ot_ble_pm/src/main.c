@@ -24,7 +24,7 @@ LOG_MODULE_REGISTER(ot_main, LOG_LEVEL_DBG);
 static struct k_work_delayable post_join_dwork;
 static struct k_work_delayable ble_enable_dwork;
 
-extern volatile bool rf_zigbee_250K_mode;
+extern volatile bool rf_802154_granted;
 
 volatile bool isThreadCommissioned;
 
@@ -43,7 +43,7 @@ static void ble_disable(void)
 	tlx_bt_802154_dual_mode_disable();
 
 	/* Wait for RF to park back to BLE mode (timeout 1000 ms) */
-	for (uint32_t waited_ms = 0; rf_zigbee_250K_mode; waited_ms += 10) {
+	for (uint32_t waited_ms = 0; rf_802154_granted; waited_ms += 10) {
 		if (waited_ms >= 1000) {
 			LOG_ERR("RF failed to park in BLE mode, skip BLE teardown");
 			ble_state = BLE_STATE_COEXIST;

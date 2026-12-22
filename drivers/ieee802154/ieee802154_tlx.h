@@ -128,6 +128,6 @@ struct tlx_data {
 #endif /* CONFIG_OPENTHREAD_CSL_RECEIVER */
 };
 
-extern volatile bool rf_zigbee_250K_mode;
+extern volatile bool tlx_rf_zigbee_250K_mode;
 
 #endif
