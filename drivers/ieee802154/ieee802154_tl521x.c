@@ -79,7 +79,7 @@ static volatile uint8_t tl521x_rf_zigbee_tx_is_sending;
 extern bool tlksdk_thd_checkIsInsertTask1(void); /* todo: need to be changed */
 extern uint32_t tlksdk_thd_getInsertTask1PostTick(void);
 /* defined in tlx_bt_init.c: true = RF is in 802.15.4 mode */
-extern volatile bool tlx_rf_802154_mode;
+extern volatile bool rf_802154_granted;
 #endif /*CONFIG_IEEE802154_TLX_BLE_COEXIST*/
 
 #ifdef CONFIG_OPENTHREAD_FTD
@@ -964,10 +964,10 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 		/* whether the Bluetooth stack task is IDLE:  0:  idle,  1:  busy */
 		/* Only wait for the insert time slot to release RF when RF is not already in
 		 * 802.15.4 mode (i.e. held by BLE). In post-join permanent mode (insert task
-		 * stopped) tlx_rf_802154_mode is always true, so skip this to avoid k_sem_take
+		 * stopped) tlx_rf_zigbee_250K_mode is always true, so skip this to avoid k_sem_take
 		 * blocking forever
 		 */
-		if (!tlksdk_thd_checkIsInsertTask1() && !tlx_rf_802154_mode) {
+		if (!tlksdk_thd_checkIsInsertTask1() && !tlx_rf_zigbee_250K_mode) {
 			/* LOG_ERR("tlx ble busy"); */
 			k_sem_take(&ieee802154_task_ready_sem, K_FOREVER);
 			/* LOG_ERR("tlx ieee802154 task ready sem"); */
@@ -1035,7 +1035,7 @@ ALWAYS_INLINE static int tl521x_stop_radio(struct tl521x_data *tlx)
 	/* check if RF is already stopped */
 	if (tlx->is_started) {
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-		if (!tlksdk_thd_checkIsInsertTask1() && !tlx_rf_802154_mode) {
+		if (!tlksdk_thd_checkIsInsertTask1() && !rf_802154_granted) {
 			/* LOG_ERR("tlx ble busy"); */
 			k_sem_take(&ieee802154_task_ready_sem, K_FOREVER);
 			/* LOG_ERR("tlx ieee802154 task ready sem"); */
