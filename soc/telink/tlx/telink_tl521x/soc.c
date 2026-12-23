@@ -119,6 +119,60 @@ void soc_load_rf_parameters_deep_retention(void)
 #define RST_BIT_SET(x, n)   ((x) |= ~(n))
 #define RST_BIT_CLR(x, n)   ((x) &= ~(n))
 #define CLOCK_BIT_CLR(x, n) ((x) &= ~(n))
+
+/*
+ * Gate unused peripheral clocks. Some of the peripherals below are enabled by
+ * sys_init()/the boot ROM; they are not used by the Matter low-power apps and
+ * keeping their clocks running wastes current in the active windows.
+ *
+ * UART0 (console), UART1 (optional user port), MSPI (flash), ZB (802.15.4),
+ * PKE, ALGM, timers and the SWIRE debug clock are intentionally kept.
+ */
+__attribute__((noinline)) __attribute__((section(".ram_code")))
+__attribute__((optimize("O2"))) void gen_fsk_close_unused_clock(void)
+{
+	RST_BIT_CLR(reg_rst0, FLD_RST0_I2C);
+
+	RST_BIT_CLR(reg_rst1, FLD_RST1_UART3);
+	RST_BIT_CLR(reg_rst1, FLD_RST1_GSPI);
+	RST_BIT_CLR(reg_rst1, FLD_RST1_DMA);
+	RST_BIT_CLR(reg_rst1, FLD_RST1_SPISLV);
+
+	RST_BIT_CLR(reg_rst3, FLD_RST3_QDEC1);
+	RST_BIT_CLR(reg_rst3, FLD_RST3_BROM);
+	RST_BIT_CLR(reg_rst3, FLD_RST3_QDEC);
+
+	RST_BIT_CLR(reg_rst4, FLD_RST4_UART4);
+
+	RST_BIT_CLR(reg_rst5, FLD_RST5_UART2);
+	RST_BIT_CLR(reg_rst5, FLD_RST5_PEM);
+
+	RST_BIT_CLR(reg_rst6, FLD_RST6_RZ);
+
+	RST_BIT_CLR(reg_rst7, FLD_RST7_USB);
+
+	CLOCK_BIT_CLR(reg_clk_en0, FLD_CLK0_LSPI_EN);
+	CLOCK_BIT_CLR(reg_clk_en0, FLD_CLK0_I2C0_EN);
+
+	CLOCK_BIT_CLR(reg_clk_en1, FLD_CLK0_UART3_EN);
+	CLOCK_BIT_CLR(reg_clk_en1, FLD_CLK1_DMA_EN);
+	CLOCK_BIT_CLR(reg_clk_en1, FLD_CLK1_GSPI_EN);
+	CLOCK_BIT_CLR(reg_clk_en1, FLD_CLK1_SPISLV_EN);
+
+	CLOCK_BIT_CLR(reg_clk_en3, FLD_CLK3_QDEC1_EN);
+	CLOCK_BIT_CLR(reg_clk_en3, FLD_CLK3_BROM_EN);
+	CLOCK_BIT_CLR(reg_clk_en3, FLD_CLK3_QDEC0_EN);
+
+	CLOCK_BIT_CLR(reg_clk_en4, FLD_CLK4_UART4_EN);
+
+	CLOCK_BIT_CLR(reg_clk_en5, FLD_CLK5_UART2_EN);
+	CLOCK_BIT_CLR(reg_clk_en5, FLD_CLK5_PEM_EN);
+
+	CLOCK_BIT_CLR(reg_clk_en6, FLD_CLK6_RZ_EN);
+
+	CLOCK_BIT_CLR(reg_clk_en7, FLD_CLK7_USB1_EN);
+}
+
 #endif /* CONFIG_PM  */
 
 /**
@@ -142,6 +196,11 @@ void soc_early_init_hook(void)
 #if CONFIG_SOC_PMOS_SWITCH_TIME_CTL
 	pm_set_peak_btr_current(PEAK_BTR_TRIM_007);
 #endif /*CONFIG_SOC_PMOS_SWITCH_TIME_CTL*/
+
+#ifdef CONFIG_PM
+	/* Run the core at 48 MHz to reduce the active current. */
+	cclk = CLK_48MHZ;
+#endif /* CONFIG_PM */
 
 	/* Only need for lighting to switch from zigbee to matter */
 #if (!CONFIG_PM && !CONFIG_MCUBOOT)
@@ -207,11 +266,10 @@ void soc_early_init_hook(void)
 
 	/* 32k watchdog is set by hardware ,init is 5s
 	 * to avoid lpd block mspi ,should open 32k wd.
+	 * Temporarily disabled for debugging: keep it stopped so a long
+	 * idle period does not trigger a reset.
 	 */
 	wd_32k_stop();
-	/*  in zephyr with BT, max sleep time is about 23s*/
-	wd_32k_set_interval_ms(30000);
-	wd_32k_start();
 
 	/* MCU deep retention wakeUp */
 	int deepRetWakeUp = pm_is_MCU_deepRetentionWakeup();
@@ -236,8 +294,13 @@ void sys_arch_reboot(int type)
 
 /**
  * @brief Restore SOC after deep-sleep.
+ *
+ * The restore path runs right after a retention wake with a cold instruction
+ * cache, so keep it in RAM instead of fetching it from flash.
  */
-
+#if CONFIG_PM
+__GENERIC_SECTION(.ram_code) __attribute__((noinline))
+#endif
 void soc_tlx_restore(void)
 {
 	unsigned int cclk = DT_PROP(DT_PATH(cpus, cpu_0), clock_frequency);
@@ -245,9 +308,17 @@ void soc_tlx_restore(void)
 	/* system init */
 	sys_init(POWER_MODE, VBAT_TYPE, INTERNAL_CAP_XTAL24M);
 
-	/*after exit from suspend or deep-retention ,start 32k wd before lpd*/
-	wd_32k_feed();
-	wd_32k_start();
+#ifdef CONFIG_PM
+	/* Keep the same 48 MHz core clock after a deep-sleep wake as at boot. */
+	cclk = CLK_48MHZ;
+	gen_fsk_close_unused_clock();
+#endif /* CONFIG_PM */
+
+	/*after exit from suspend or deep-retention ,start 32k wd before lpd
+	 * Temporarily disabled for debugging: keep it stopped here as well,
+	 * otherwise the watchdog is re-armed after every deep-sleep wake.
+	 */
+	wd_32k_stop();
 
 	/* note: used to configure pmos switching time, adjusted by user. */
 #if CONFIG_SOC_PMOS_SWITCH_TIME_CTL
@@ -382,21 +453,3 @@ static int soc_tlx_check_flash(void)
 }
 
 SYS_INIT(soc_tlx_check_flash, POST_KERNEL, 0);
-
-#include <zephyr/kernel.h>
-
-struct k_timer wd_32k_timer;
-void wd_32k_timer_callback(struct k_timer *timer)
-{
-	wd_32k_feed();
-}
-
-static int soc_tlx_wd_32k_init(void)
-{
-	wd_32k_feed();
-	k_timer_init(&wd_32k_timer, wd_32k_timer_callback, NULL);
-	k_timer_start(&wd_32k_timer, K_MSEC(0), K_MSEC(3000));
-
-	return 0;
-}
-SYS_INIT(soc_tlx_wd_32k_init, POST_KERNEL, 2);
