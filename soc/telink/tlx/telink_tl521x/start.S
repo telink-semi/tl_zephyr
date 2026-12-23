@@ -10,14 +10,20 @@
 #define PLIC_BASE_ADDRESS            DT_REG_ADDR(DT_NODELABEL(plic0))
 #define PLIC_PRI_SIZE                ((CONFIG_NUM_IRQS - CONFIG_2ND_LVL_ISR_TBL_OFFSET) << 2)
 
-.equ _DRAM_SIZE,     4
-.equ _IRAM_SIZE,     4
+#include <zephyr/toolchain.h>
+#include <zephyr/devicetree.h>
+
+/*
+ * D25F SRAM split, taken from the board DTS in 32 KB units:
+ * DLM = _DRAM_SIZE * 32 KB, ILM = _IRAM_SIZE * 32 KB.
+ * This block must stay below the devicetree include, because the DT_ macros
+ * are only defined there, and the values are expanded right here.
+ */
+.equ _DRAM_SIZE,     (DT_REG_SIZE(DT_NODELABEL(ram_dlm)) >> 15)
+.equ _IRAM_SIZE,     (DT_REG_SIZE(DT_NODELABEL(ram_ilm)) >> 15)
 
 .global     _DRAM_SIZE
 .global     _IRAM_SIZE
-
-#include <zephyr/toolchain.h>
-#include <zephyr/devicetree.h>
 
 	.option push
 	.option norelax
