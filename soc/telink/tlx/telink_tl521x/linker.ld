@@ -13,7 +13,7 @@
 
 MEMORY
 {
-	RAM_ILM_N    (rwx) : ORIGIN = DT_REG_ADDR(DT_NODELABEL(ram_dlm)), LENGTH = DT_REG_SIZE(DT_NODELABEL(ram_dlm))
+	RAM_DLM    (rwx) : ORIGIN = DT_REG_ADDR(DT_NODELABEL(ram_dlm)), LENGTH = DT_REG_SIZE(DT_NODELABEL(ram_dlm))
 }
 
 #include <zephyr/arch/riscv/common/linker.ld>
