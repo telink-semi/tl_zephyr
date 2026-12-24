@@ -870,10 +870,11 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_rx_isr(void)
 	rf_dma_chn_dis(RF_RX_DMA);
 
 	/*
-	 * A Thread data TX is armed or in flight: this RX status was latched
-	 * before rf_set_txmode(). Handling it now would send an ACK that takes
-	 * the radio and leaves the pending TX without TX mode. Drop the frame;
-	 * the peer retransmits when an ACK was requested.
+	 * A Thread data TX is armed or in flight. The radio only returns to RX
+	 * mode from the TX completion (or timeout) path, which also clears
+	 * tx_in_flight, so a frame seen here was latched before rf_set_txmode().
+	 * Handling it would send an ACK and take the radio away from the
+	 * pending TX; drop it and let the peer retransmit.
 	 */
 	if (tlx->tx_in_flight) {
 		rf_dma_chn_en(RF_RX_DMA);
@@ -1071,19 +1072,6 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_tx_isr(void)
 __GENERIC_SECTION(.ram_code) void tlx_rf_isr(const void *arg)
 {
 	ARG_UNUSED(arg);
-	const struct device *dev = DEVICE_DT_INST_GET(0);
-	struct tlx_data *tlx = dev->data;
-
-	/*
-	 * The ACK of a data TX can be latched in the same interrupt as the TX
-	 * completion (interrupt latency > ACK turnaround). Complete the TX
-	 * first so tx_in_flight is cleared before the RX path runs, otherwise
-	 * the RX ISR drops that ACK.
-	 */
-	if (tlx->tx_in_flight && rf_get_irq_status(FLD_RF_IRQ_TX)) {
-		tlx_rf_tx_isr();
-		rf_clr_irq_status(FLD_RF_IRQ_TX);
-	}
 
 	if (rf_get_irq_status(FLD_RF_IRQ_RX)) {
 		tlx_rf_rx_isr();
@@ -1925,6 +1913,13 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 		} else {
 			tlx->ack_handler_en = false;
 		}
+		/*
+		 * The radio still receives until rf_set_txmode() takes effect, so
+		 * a frame latched just before this TX would make the dispatcher
+		 * run the RX ISR first. That delay can push the TX completion
+		 * past the 192 us ACK turnaround and lose the ACK.
+		 */
+		rf_clr_irq_status(FLD_RF_IRQ_RX);
 		rf_set_txmode();
 		irq_unlock(key);
 
