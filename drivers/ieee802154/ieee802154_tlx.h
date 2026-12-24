@@ -30,6 +30,8 @@
 
 /* Generic */
 #define TLX_TRX_LENGTH                   (256)
+/* Buffer for the 802.15.4 ACK generated from the RX ISR */
+#define TLX_ACK_TRX_LENGTH               (128)
 #define TLX_RSSI_TO_LQI_SCALE            (3)
 #define TLX_RSSI_TO_LQI_MIN              (-87)
 #define TLX_CCA_TIME_MAX_US              (200)
@@ -91,6 +93,7 @@ struct tlx_data {
 	uint8_t mac_addr[IEEE802154_FRAME_LENGTH_ADDR_EXT];
 	uint8_t *rx_buffer;
 	uint8_t *tx_buffer;
+	uint8_t *ack_buffer;
 	struct net_if *iface;
 	struct k_sem tx_wait;
 	struct k_sem ack_wait;
@@ -105,6 +108,8 @@ struct tlx_data {
 	uint16_t current_channel;
 	int16_t current_dbm;
 	volatile bool ack_sending;
+	/* Thread data TX armed/in flight: the RX ISR must not take the RF */
+	volatile bool tx_in_flight;
 #ifdef CONFIG_OPENTHREAD_FTD
 	struct tlx_src_match_table *src_match_table;
 #endif /* CONFIG_OPENTHREAD_FTD */
