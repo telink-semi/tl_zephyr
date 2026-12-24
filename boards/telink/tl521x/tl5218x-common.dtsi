@@ -156,10 +156,12 @@
 };
 
 &ram_ilm {
-	reg = <0x10000000 0x00020000>;
+	/* D25F ILM: (8 - mcu_dlm_size) x 32 KB */
+	reg = <0x10000000 0x00028000>;
 };
-&ram_ilm_non_retention {
-	reg = <0x11000000 0x00020000>;
+&ram_dlm {
+	/* D25F DLM: mcu_dlm_size x 32 KB */
+	reg = <0x11000000 0x00018000>;
 };
 
 &flash {

@@ -9,24 +9,6 @@
 #include "tl5218x-common.dtsi"
 
 / {
-	soc {
-		/delete-node/ memory@60000;
-		/delete-node/ memory@80000;
-
-
-		ram_ilm_retention: memory@60000 {
-			compatible = "mmio-sram";
-		};
-
-		ram_ilm_nonretention: memory@80000 {
-			compatible = "mmio-sram";
-		};
-	};
-
-	chosen {
-		zephyr,sram = &ram_ilm_retention;
-	};
-
 	cpus {
 		cpu0: cpu@0 {
 			cpu-power-states = <&state0 &state1>;
@@ -43,10 +25,16 @@
 	};
 };
 
-&ram_ilm_retention {
-	reg = <0x10000000 0x00020000>;
+/*
+ * Deep sleep retains the whole 256 KB SRAM and the D25F split is set from
+ * these two regions by start.S, so both layouts use the same node labels.
+ */
+&ram_ilm {
+	/* D25F ILM: (8 - mcu_dlm_size) x 32 KB */
+	reg = <0x10000000 0x00028000>;
 };
 
-&ram_ilm_nonretention {
-	reg = <0x11000000 0x00020000>;
+&ram_dlm {
+	/* D25F DLM: mcu_dlm_size x 32 KB */
+	reg = <0x11000000 0x00018000>;
 };

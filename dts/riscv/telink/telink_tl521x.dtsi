@@ -53,7 +53,7 @@
 			compatible = "mmio-sram";
 		};
 
-		ram_ilm_non_retention: memory@11000000 {
+		ram_dlm: memory@11000000 {
 			compatible = "mmio-sram";
 		};
 
