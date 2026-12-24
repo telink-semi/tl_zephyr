@@ -43,11 +43,14 @@ LOG_MODULE_REGISTER(LOG_MODULE_NAME);
 #include "clock.h"
 #include "tlx_bt.h"
 #include "drivers.h"
+/* 250 kbps: 16 us per symbol, 2 symbols per byte. */
+#define TLX_AIR_TIME_PER_BYTE_US 32
+/* Margin for the ACK TX-done wait (interrupt latency, scheduling). */
+#define TLX_ACK_TX_MARGIN_US     200
+
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 #include "stack/thread/thd_task.h"
 
-/* 250 kbps: 16 us per symbol, 2 symbols per byte. */
-#define TLX_AIR_TIME_PER_BYTE_US 32
 /* ACK turnaround (192 us) plus an 27-byte ACK frame(1280us). */
 #define TLX_ACK_GUARD_US         1280
 #endif
@@ -116,10 +119,16 @@ __attribute__((section(".bss")))
 #endif
 __aligned(4) uint8_t txpkt_buffer[TLX_TRX_LENGTH] = {0};
 
+#if CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
+__attribute__((section(".bss")))
+#endif
+__aligned(4) uint8_t ackpkt_buffer[TLX_ACK_TRX_LENGTH] = {0};
+
 /* TLX data structure */
 static struct tlx_data data = {
 	.rx_buffer = rxpkt_buffer,
 	.tx_buffer = txpkt_buffer,
+	.ack_buffer = ackpkt_buffer,
 #ifdef CONFIG_OPENTHREAD_FTD
 	.src_match_table = &src_match_table,
 #endif /* CONFIG_OPENTHREAD_FTD */
@@ -570,21 +579,28 @@ ALWAYS_INLINE static void tlx_update_rssi_and_lqi(const struct device *dev, stru
 }
 
 /* Prepare TX buffer */
-ALWAYS_INLINE static void tlx_set_tx_payload(const struct device *dev, uint8_t *payload,
+ALWAYS_INLINE static void tlx_fill_tx_buffer(uint8_t *buf, uint8_t *payload,
 					     uint8_t payload_len)
 {
-	struct tlx_data *tlx = dev->data;
 	unsigned char rf_data_len;
 	unsigned int rf_tx_dma_len;
 
 	rf_data_len = payload_len + 1;
 	rf_tx_dma_len = rf_tx_packet_dma_len(rf_data_len);
-	tlx->tx_buffer[0] = rf_tx_dma_len & 0xff;
-	tlx->tx_buffer[1] = (rf_tx_dma_len >> 8) & 0xff;
-	tlx->tx_buffer[2] = (rf_tx_dma_len >> 16) & 0xff;
-	tlx->tx_buffer[3] = (rf_tx_dma_len >> 24) & 0xff;
-	tlx->tx_buffer[4] = payload_len + IEEE802154_FCS_LENGTH;
-	memcpy(tlx->tx_buffer + TLX_PAYLOAD_OFFSET, payload, payload_len);
+	buf[0] = rf_tx_dma_len & 0xff;
+	buf[1] = (rf_tx_dma_len >> 8) & 0xff;
+	buf[2] = (rf_tx_dma_len >> 16) & 0xff;
+	buf[3] = (rf_tx_dma_len >> 24) & 0xff;
+	buf[4] = payload_len + IEEE802154_FCS_LENGTH;
+	memcpy(buf + TLX_PAYLOAD_OFFSET, payload, payload_len);
+}
+
+ALWAYS_INLINE static void tlx_set_tx_payload(const struct device *dev, uint8_t *payload,
+					     uint8_t payload_len)
+{
+	struct tlx_data *tlx = dev->data;
+
+	tlx_fill_tx_buffer(tlx->tx_buffer, payload, payload_len);
 }
 
 /* Handle acknowledge packet */
@@ -612,8 +628,14 @@ ALWAYS_INLINE static void tlx_handle_ack(const struct device *dev, const void *b
 		if (ieee802154_handle_ack(tlx->iface, ack_pkt) != NET_OK) {
 			LOG_INF("ACK packet not handled - releasing.");
 		}
-		k_sem_give(&tlx->ack_wait);
 	} while (0);
+
+	/*
+	 * An ACK with the expected sequence number has been received. Release
+	 * the TX path even if the frame could not be handed to the net stack,
+	 * otherwise the caller waits for the full ACK timeout and retries.
+	 */
+	k_sem_give(&tlx->ack_wait);
 
 	if (ack_pkt) {
 		net_pkt_unref(ack_pkt);
@@ -735,24 +757,46 @@ ALWAYS_INLINE static bool tlx_send_ack(const struct device *dev, struct ieee8021
 				    &ack_buf[ack_len - THREAD_FRAME_SECCTRL_MIC_LENGTH],
 				    THREAD_FRAME_SECCTRL_MIC_LENGTH)) {
 				LOG_WRN("encrypt ack failed");
+				rf_set_irq_mask(FLD_RF_IRQ_TX);
 				return false;
 			}
 		}
 
-		tlx_set_tx_payload(dev, ack_buf, ack_len);
+		tlx_fill_tx_buffer(tlx->ack_buffer, ack_buf, ack_len);
+		/*
+		 * ACK air time: PHY header (6 B) + MAC frame + FCS (2 B), at
+		 * 32 us/byte. ack_len is bounded by sizeof(ack_buf), so CSL and
+		 * enhanced ACKs with security are covered as well.
+		 */
+		uint32_t ack_wait_us = ((uint32_t)ack_len + 8) * TLX_AIR_TIME_PER_BYTE_US +
+				       TLX_ACK_TX_MARGIN_US;
+		bool ack_tx_done = false;
+
+		/* Drop a stale completion before starting this transmission. */
+		rf_clr_irq_status(FLD_RF_IRQ_TX);
+
 		uint32_t t1 = (stimer_get_tick() - t0) / SYSTEM_TIMER_TICK_1US;
 
 		if (t1 < CONFIG_IEEE802154_TLX_SET_TXRX_DELAY_US) {
 			delay_us(CONFIG_IEEE802154_TLX_SET_TXRX_DELAY_US - t1);
 		}
-		rf_tx_pkt(tlx->tx_buffer);
+		rf_tx_pkt(tlx->ack_buffer);
 		unsigned int tickNow = stimer_get_tick();
-		while (!rf_get_irq_status(FLD_RF_IRQ_TX) &&
-		       !clock_time_exceed(tickNow, 1000)) {
+		while (!clock_time_exceed(tickNow, ack_wait_us)) {
+			if (rf_get_irq_status(FLD_RF_IRQ_TX)) {
+				ack_tx_done = true;
+				break;
+			}
 		}
 		rf_clr_irq_status(FLD_RF_IRQ_TX);
 		rf_set_irq_mask(FLD_RF_IRQ_TX);
+
+		if (!ack_tx_done) {
+			LOG_WRN("ACK TX timeout");
+			return false;
+		}
 	} else {
+		rf_set_irq_mask(FLD_RF_IRQ_TX);
 		LOG_ERR("Failed to create ACK.");
 		return false;
 	}
@@ -824,6 +868,17 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_rx_isr(void)
 	 * while this one is parsed must not overwrite it.
 	 */
 	rf_dma_chn_dis(RF_RX_DMA);
+
+	/*
+	 * A Thread data TX is armed or in flight: this RX status was latched
+	 * before rf_set_txmode(). Handling it now would send an ACK that takes
+	 * the radio and leaves the pending TX without TX mode. Drop the frame;
+	 * the peer retransmits when an ACK was requested.
+	 */
+	if (tlx->tx_in_flight) {
+		rf_dma_chn_en(RF_RX_DMA);
+		return;
+	}
 
 #if defined(CONFIG_ZIGBEE_ENABLE)
 	bool acked = false;
@@ -983,6 +1038,7 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_tx_isr(void)
 	 * stop() and turn the shared radio off.
 	 */
 	if (!tlx_thread_is_working()) {
+		tlx->tx_in_flight = false;
 		rf_set_rxmode();
 		rf_dma_chn_en(RF_RX_DMA);
 		return;
@@ -994,6 +1050,8 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_tx_isr(void)
 	/* clear 802.15.4 tx sending flag */
 	tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_IDLE;
 #endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
+
+	tlx->tx_in_flight = false;
 
 	/* set to rx mode */
 #if CONFIG_SOC_RISCV_TELINK_TL323X && CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
@@ -1013,6 +1071,19 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_tx_isr(void)
 __GENERIC_SECTION(.ram_code) void tlx_rf_isr(const void *arg)
 {
 	ARG_UNUSED(arg);
+	const struct device *dev = DEVICE_DT_INST_GET(0);
+	struct tlx_data *tlx = dev->data;
+
+	/*
+	 * The ACK of a data TX can be latched in the same interrupt as the TX
+	 * completion (interrupt latency > ACK turnaround). Complete the TX
+	 * first so tx_in_flight is cleared before the RX path runs, otherwise
+	 * the RX ISR drops that ACK.
+	 */
+	if (tlx->tx_in_flight && rf_get_irq_status(FLD_RF_IRQ_TX)) {
+		tlx_rf_tx_isr();
+		rf_clr_irq_status(FLD_RF_IRQ_TX);
+	}
 
 	if (rf_get_irq_status(FLD_RF_IRQ_RX)) {
 		tlx_rf_rx_isr();
@@ -1234,6 +1305,7 @@ ALWAYS_INLINE static int tlx_stop_radio(struct tlx_data *tlx)
 		rf_250k_phy_ready = false;
 #endif
 #endif /* CONFIG_PM_DEVICE */
+		tlx->tx_in_flight = false;
 		tlx->is_started = false;
 	}
 	tlx_enable_pm(tlx);
@@ -1308,6 +1380,7 @@ static int tlx_init(const struct device *dev)
 	tlx->is_started = false;
 	tlx->ack_handler_en = false;
 	tlx->ack_sending = false;
+	tlx->tx_in_flight = false;
 	tlx->rf_mode_154 = false;
 	tlx->current_channel = TLX_TX_CH_NOT_SET;
 	tlx->current_dbm = TLX_TX_PWR_NOT_SET;
@@ -1791,6 +1864,7 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 				  SYSTEM_TIMER_TICK_1US);
 
 		if (insert_tick_left < tx_need_tick) {
+			tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_IDLE;
 			return -EBUSY;
 		}
 	}
@@ -1805,6 +1879,7 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 	) {
 		/* skip 802.15.4 RF TX operation */
 		status = -EIO;
+		tlx->ack_handler_en = false;
 	} else {
 		/* prepare tx buffer */
 		tlx_set_tx_payload(dev, frag->data, frag->len);
@@ -1818,12 +1893,16 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 		rf_rx_performance_mode(RF_RX_HIGH_PERFORMANCE);
 #endif
 		/*
-		 * Radio claim: do not start a TX while another TX is still in
-		 * flight or while Zigbee owns the radio (prepare, TX, ACK wait).
+		 * Radio claim: do not start a TX while Zigbee owns the radio, and
+		 * keep the RX ISR from taking the RF (and sending an ACK) between
+		 * rf_set_txmode() and rf_tx_pkt().
 		 */
 		unsigned int key = irq_lock();
 
 		if (TLX_ZIGBEE_BUSY()) {
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
+			tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_IDLE;
+#endif
 			tlx_coex_blocked_by_zb++;
 			LOG_DBG("TX blocked by Zigbee (%u)", tlx_coex_blocked_by_zb);
 			irq_unlock(key);
@@ -1833,6 +1912,19 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 			return -EBUSY;
 		}
 
+		tlx->tx_in_flight = true;
+		/*
+		 * Arm the ACK match before the frame goes out: the ACK can arrive
+		 * ~192 us after TX done, before this thread is scheduled to set
+		 * the state after k_sem_take(tx_wait).
+		 */
+		if ((frag->data[0] & IEEE802154_FRAME_FCF_ACK_REQ_MASK) ==
+		    IEEE802154_FRAME_FCF_ACK_REQ_ON) {
+			tlx->ack_sn = frag->data[IEEE802154_FRAME_LENGTH_FCF];
+			tlx->ack_handler_en = true;
+		} else {
+			tlx->ack_handler_en = false;
+		}
 		rf_set_txmode();
 		irq_unlock(key);
 
@@ -1868,13 +1960,14 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 		rf_rx_performance_mode(RF_RX_LOW_POWER);
 #endif
 		rf_set_rxmode();
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
+		tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_IDLE;
+#endif
+		tlx->tx_in_flight = false;
+		tlx->ack_handler_en = false;
+		k_sem_reset(&tlx->tx_wait);
 		status = -EIO;
 	} else {
-		if ((frag->data[0] & IEEE802154_FRAME_FCF_ACK_REQ_MASK) ==
-		    IEEE802154_FRAME_FCF_ACK_REQ_ON) {
-			tlx->ack_sn = frag->data[IEEE802154_FRAME_LENGTH_FCF];
-			tlx->ack_handler_en = true;
-		}
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 		/* lock interrupts */
 		r = irq_lock();
