@@ -887,7 +887,7 @@ __GENERIC_SECTION(.ram_code) static void tl521x_rf_tx_isr(void)
 }
 
 /* IRQ handler */
-__GENERIC_SECTION(.ram_code) void tl521x_rf_isr(const void *arg)
+__GENERIC_SECTION(.ram_code) void tlx_rf_isr(const void *arg)
 {
 	ARG_UNUSED(arg);
 
@@ -905,10 +905,10 @@ __GENERIC_SECTION(.ram_code) void tl521x_rf_isr(const void *arg)
 	}
 }
 
-volatile bool tl521x_rf_zigbee_250K_mode;
+volatile bool tlx_rf_zigbee_250K_mode;
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-__attribute__((noinline)) void tl521x_init_802154_rf_hw(void)
+__attribute__((noinline)) void tlx_init_802154_rf_hw(void)
 {
 	/* Disable 802.15.4 RF interrupt (IRQ_ZB_RT) */
 	riscv_plic_irq_disable(DT_INST_IRQN(0));
@@ -961,7 +961,7 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 		} else {
 			/* LOG_ERR("tlx ble idle"); */
 		}
-		tl521x_init_802154_rf_hw();
+		tlx_init_802154_rf_hw();
 		tlx->is_started = true;
 	}
 	return 0;
@@ -973,10 +973,10 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 	/* check if RF is already started */
 	if (!tlx->is_started) {
 #ifdef CONFIG_DYNAMIC_INTERRUPTS
-		irq_connect_dynamic(DT_INST_IRQN(0), DT_INST_IRQ(0, priority), tl521x_rf_isr, NULL,
+		irq_connect_dynamic(DT_INST_IRQN(0), DT_INST_IRQ(0, priority), tlx_rf_isr, NULL,
 				    0);
 #endif /* CONFIG_DYNAMIC_INTERRUPTS */
-		if (!tl521x_rf_zigbee_250K_mode) {
+		if (!tlx_rf_zigbee_250K_mode) {
 			if (tlx->rf_mode_154 == false) {
 				if (tl_rf_is_inited()) {
 					rf_baseband_reset();
@@ -989,7 +989,7 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 			}
 			rf_mode_init();
 			rf_set_zigbee_250K_mode();
-			tl521x_rf_zigbee_250K_mode = true;
+			tlx_rf_zigbee_250K_mode = true;
 		}
 		rf_set_rx_maxlen(144);
 		rf_set_tx_dma(1, TL521X_TRX_LENGTH);
@@ -1041,7 +1041,7 @@ ALWAYS_INLINE static int tl521x_stop_radio(struct tl521x_data *tlx)
 		rf_radio_reset();
 		rf_reset_dma();
 		rf_baseband_reset();
-		tl521x_rf_zigbee_250K_mode = false;
+		tlx_rf_zigbee_250K_mode = false;
 #endif /* CONFIG_PM_DEVICE */
 		tlx->is_started = false;
 	}
@@ -1106,7 +1106,7 @@ static int tl521x_init(const struct device *dev)
 #ifndef CONFIG_IEEE802154_TLX_BLE_COEXIST
 	/* init IRQs */
 #ifndef CONFIG_DYNAMIC_INTERRUPTS
-	IRQ_CONNECT(DT_INST_IRQN(0), DT_INST_IRQ(0, priority), tl521x_rf_isr, NULL, 0);
+	IRQ_CONNECT(DT_INST_IRQN(0), DT_INST_IRQ(0, priority), tlx_rf_isr, NULL, 0);
 #endif /* not CONFIG_DYNAMIC_INTERRUPTS */
 #endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
 
@@ -1260,7 +1260,7 @@ __GENERIC_SECTION(.ram_code) void stimer_rf_handler(const void *param)
 #endif
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-_attribute_ram_code_ void tl521x_rf_tx_is_sending(void)
+_attribute_ram_code_ void tlx_rf_tx_is_sending(void)
 {
 	const struct device *dev = DEVICE_DT_INST_GET(0);
 	struct tl521x_data *tlx = dev->data;
