@@ -81,6 +81,25 @@ pm_retention_register_recover(void)
 #endif
 #undef CCLK_FREQ
 
+#if CONFIG_ADC_TELINK_TL521X && defined(CONFIG_COMPILE_SDK)
+/*
+ * The SD ADC eFuse calibration API is part of the precompiled BLE SDK
+ * library only; the SDK source tree does not export it.
+ *
+ * efuse_calib_sd_adc_vref() takes one enable flag per calibration group:
+ * 1 loads the group gain/offset values from eFuse, 0 keeps the ATE
+ * defaults compiled into the HAL.
+ */
+#define ADC_CALIB_SINGLE_GPIO_FLAG 1
+#define ADC_CALIB_VBAT_FLAG        1
+#define ADC_CALIB_DIFF_GPIO_FLAG   1
+
+extern drv_api_status_e efuse_calib_sd_adc_vref(unsigned char calib_single_gpio_flag,
+						unsigned char calib_vbat_flag,
+						unsigned char calib_diff_gpio_flag);
+_attribute_data_retention_sec_ unsigned int g_adc_calib_flag;
+#endif
+
 #if (defined(CONFIG_BT_TLX) || defined(CONFIG_IEEE802154_TELINK_TL521X))
 /* SOC Parameters structure */
 _attribute_data_retention_sec_ struct {
@@ -221,6 +240,13 @@ void soc_early_init_hook(void)
 	/* SWS: 1M = low power, 10K = more robust; use 10K if SWire is unstable. */
 	gpio_set_up_down_res(GPIO_SWS, GPIO_PIN_PULLUP_1M);
 
+#if CONFIG_ADC_TELINK_TL521X && defined(CONFIG_COMPILE_SDK)
+	/* Load the per-chip SD ADC calibration values from eFuse. */
+	g_adc_calib_flag = efuse_calib_sd_adc_vref(ADC_CALIB_SINGLE_GPIO_FLAG,
+						   ADC_CALIB_VBAT_FLAG,
+						   ADC_CALIB_DIFF_GPIO_FLAG);
+#endif
+
 #if (defined(CONFIG_BT_TLX) || defined(CONFIG_IEEE802154_TELINK_TL521X))
 	soc_load_rf_parameters_normal();
 #endif
@@ -332,6 +358,14 @@ void soc_tlx_restore(void)
 	/* The SWS pull configuration is retained across sleep; the boot-time
 	 * setting in soc_early_init_hook() is still in effect here.
 	 */
+
+#if CONFIG_ADC_TELINK_TL521X && defined(CONFIG_COMPILE_SDK)
+	if (g_adc_calib_flag == DRV_API_SUCCESS) {
+		g_adc_calib_flag = efuse_calib_sd_adc_vref(ADC_CALIB_SINGLE_GPIO_FLAG,
+							   ADC_CALIB_VBAT_FLAG,
+							   ADC_CALIB_DIFF_GPIO_FLAG);
+	}
+#endif
 
 #if (defined(CONFIG_BT_TLX) || defined(CONFIG_IEEE802154_TELINK_TL521X))
 	soc_load_rf_parameters_deep_retention();
