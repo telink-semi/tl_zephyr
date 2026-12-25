@@ -1889,8 +1889,19 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 
 #if defined(CONFIG_NET_PKT_TXTIME)
 		if (mode == IEEE802154_TX_MODE_TXTIME_CCA) {
-			k_sleep(K_TIMEOUT_ABS_TICKS(
-				k_ns_to_ticks_near64(net_pkt_timestamp_ns(pkt))));
+			/*
+			 * Spin on the system timer instead of sleeping: k_sleep() would
+			 * reschedule with interrupts already locked, letting the next
+			 * thread restore the interrupt state and drop the protection
+			 * between rf_set_txmode() and rf_tx_pkt(). delay_us() does not
+			 * need interrupts.
+			 */
+			uint64_t tx_at_ns = net_pkt_timestamp_ns(pkt);
+			uint64_t now_ns = k_ticks_to_ns_floor64(k_uptime_ticks());
+
+			if (tx_at_ns > now_ns) {
+				delay_us((uint32_t)((tx_at_ns - now_ns) / NSEC_PER_USEC));
+			}
 		} else {
 			delay_us(CONFIG_IEEE802154_TLX_SET_TXRX_DELAY_US);
 		}
