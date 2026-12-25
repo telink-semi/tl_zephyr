@@ -115,13 +115,6 @@ jobs:
         cd ..
         west build -b tl5218x     -d build_ot_cli_tl521x                      zephyr/samples/net/openthread/cli              -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y -DOVERLAY_CONFIG=configs/extended.conf
 
-    # The BLE SDK sources in hal_v2/tl_ble_src still trigger -Warray-bounds
-    # (ske_cmac.c), so warnings are not treated as errors for this build yet.
-    - name: Build TL521x net/openthread/ot_ble_test
-      run: |
-        cd ..
-        west build -b tl5218x     -d build_ot_ble_test_tl521x                 zephyr/samples/net/openthread/ot_ble_test      -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=n
-
     - name: Build TL521x net/openthread/coprocessor in RCP configuration with UART interface
       run: |
         cd ..
@@ -161,7 +154,6 @@ jobs:
         cp ../build_fade_tl521x/zephyr/zephyr.bin                       telink_build_artifacts/tl521x_tests_pwm.bin
         cp ../build_peripheral_ht_tl521x/zephyr/zephyr.bin              telink_build_artifacts/tl521x_peripheral_ht.bin
         cp ../build_ot_cli_tl521x/zephyr/zephyr.bin                     telink_build_artifacts/tl521x_ot_cli.bin
-        cp ../build_ot_ble_test_tl521x/zephyr/zephyr.bin                telink_build_artifacts/tl521x_ot_ble_test.bin
         cp ../build_ot_coprocessor_rcp_uart_tl521x/zephyr/zephyr.bin    telink_build_artifacts/tl521x_ot_coprocessor_rcp_uart.bin
         cp ../build_crypto_mbedtls_tl521x/zephyr/zephyr.bin             telink_build_artifacts/tl521x_mbedtls.bin
         cp ../build_ot_echo_client_pm_deep_tl5218x/zephyr/zephyr.bin    telink_build_artifacts/tl521x_ot_echo_client_pm_retention.bin
