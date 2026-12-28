@@ -108,8 +108,6 @@ struct tlx_data {
 	uint16_t current_channel;
 	int16_t current_dbm;
 	volatile bool ack_sending;
-	/* Thread data TX armed/in flight: the RX ISR must not take the RF */
-	volatile bool tx_in_flight;
 #ifdef CONFIG_OPENTHREAD_FTD
 	struct tlx_src_match_table *src_match_table;
 #endif /* CONFIG_OPENTHREAD_FTD */

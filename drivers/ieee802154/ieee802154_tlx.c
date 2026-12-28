@@ -1033,14 +1033,11 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_tx_isr(void)
 	 * stop() and turn the shared radio off.
 	 */
 	if (!tlx_thread_is_working()) {
-		tlx->tx_in_flight = false;
 		rf_set_rxmode();
 		return;
 	}
 #endif /* CONFIG_NET_L2_OPENTHREAD */
 #endif /* CONFIG_ZIGBEE_ENABLE */
-
-	tlx->tx_in_flight = false;
 
 	/* set to rx mode */
 #if CONFIG_SOC_RISCV_TELINK_TL323X && CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
@@ -1281,7 +1278,6 @@ ALWAYS_INLINE static int tlx_stop_radio(struct tlx_data *tlx)
 		rf_250k_phy_ready = false;
 #endif
 #endif /* CONFIG_PM_DEVICE */
-		tlx->tx_in_flight = false;
 		tlx->is_started = false;
 	}
 	tlx_enable_pm(tlx);
@@ -1356,7 +1352,6 @@ static int tlx_init(const struct device *dev)
 	tlx->is_started = false;
 	tlx->ack_handler_en = false;
 	tlx->ack_sending = false;
-	tlx->tx_in_flight = false;
 	tlx->rf_mode_154 = false;
 	tlx->current_channel = TLX_TX_CH_NOT_SET;
 	tlx->current_dbm = TLX_TX_PWR_NOT_SET;
@@ -1874,7 +1869,6 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 		rf_rx_performance_mode(RF_RX_HIGH_PERFORMANCE);
 #endif
 
-		tlx->tx_in_flight = true;
 		/*
 		 * Arm the ACK match before the frame goes out: the ACK can arrive
 		 * ~192 us after TX done, before this thread is scheduled to set
@@ -1938,7 +1932,6 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 		tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_IDLE;
 #endif
-		tlx->tx_in_flight = false;
 		tlx->ack_handler_en = false;
 		k_sem_reset(&tlx->tx_wait);
 		status = -EIO;
