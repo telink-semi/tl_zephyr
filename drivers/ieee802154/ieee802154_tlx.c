@@ -139,7 +139,7 @@ static struct tlx_data data = {
 	.mac_keys = &mac_keys,
 };
 
-volatile bool tlx_rf_zigbee_250K_mode;
+volatile bool rf_250k_phy_ready;
 #if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 extern bool isThreadCommissioned;
 volatile bool isFirstCcaBeforeTx = true;
@@ -1171,7 +1171,7 @@ ALWAYS_INLINE static int tlx_start_radio(struct tlx_data *tlx)
 #ifdef CONFIG_DYNAMIC_INTERRUPTS
 		irq_connect_dynamic(DT_INST_IRQN(0), DT_INST_IRQ(0, priority), tlx_rf_isr, NULL, 0);
 #endif /* CONFIG_DYNAMIC_INTERRUPTS */
-		if (!tlx_rf_zigbee_250K_mode) {
+		if (!rf_250k_phy_ready) {
 			if (tlx->rf_mode_154 == false) {
 #if CONFIG_SOC_RISCV_TELINK_TL323X || CONFIG_SOC_RISCV_TELINK_TL322X ||                            \
 	CONFIG_SOC_RISCV_TELINK_TL721X
@@ -1195,7 +1195,7 @@ ALWAYS_INLINE static int tlx_start_radio(struct tlx_data *tlx)
 #endif
 			rf_mode_init();
 			rf_set_zigbee_250K_mode();
-			tlx_rf_zigbee_250K_mode = true;
+			rf_250k_phy_ready = true;
 		}
 		rf_set_rx_maxlen(144);
 		rf_set_tx_dma(1, TLX_TRX_LENGTH);
@@ -1278,7 +1278,7 @@ ALWAYS_INLINE static int tlx_stop_radio(struct tlx_data *tlx)
 		rf_reset_dma();
 		rf_baseband_reset();
 #endif
-		tlx_rf_zigbee_250K_mode = false;
+		rf_250k_phy_ready = false;
 #endif
 #endif /* CONFIG_PM_DEVICE */
 		tlx->tx_in_flight = false;

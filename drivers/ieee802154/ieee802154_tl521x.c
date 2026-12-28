@@ -921,7 +921,7 @@ __GENERIC_SECTION(.ram_code) void tlx_rf_isr(const void *arg)
 	}
 }
 
-volatile bool tlx_rf_zigbee_250K_mode;
+volatile bool rf_250k_phy_ready;
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 __attribute__((noinline)) void tlx_init_802154_rf_hw(void)
@@ -992,7 +992,7 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 		irq_connect_dynamic(DT_INST_IRQN(0), DT_INST_IRQ(0, priority), tlx_rf_isr, NULL,
 				    0);
 #endif /* CONFIG_DYNAMIC_INTERRUPTS */
-		if (!tlx_rf_zigbee_250K_mode) {
+		if (!rf_250k_phy_ready) {
 			if (tlx->rf_mode_154 == false) {
 				if (tl_rf_is_inited()) {
 					rf_baseband_reset();
@@ -1005,7 +1005,7 @@ ALWAYS_INLINE static int tl521x_start_radio(struct tl521x_data *tlx)
 			}
 			rf_mode_init();
 			rf_set_zigbee_250K_mode();
-			tlx_rf_zigbee_250K_mode = true;
+			rf_250k_phy_ready = true;
 		}
 		rf_set_rx_maxlen(144);
 		rf_set_tx_dma(1, TL521X_TRX_LENGTH);
@@ -1066,7 +1066,7 @@ ALWAYS_INLINE static int tl521x_stop_radio(struct tl521x_data *tlx)
 		rf_radio_reset();
 		rf_reset_dma();
 		rf_baseband_reset();
-		tlx_rf_zigbee_250K_mode = false;
+		rf_250k_phy_ready = false;
 #endif
 #endif /* CONFIG_PM_DEVICE */
 		tlx->is_started = false;
