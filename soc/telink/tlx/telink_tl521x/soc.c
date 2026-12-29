@@ -81,10 +81,11 @@ pm_retention_register_recover(void)
 #endif
 #undef CCLK_FREQ
 
-#if CONFIG_ADC_TELINK_TL521X && defined(CONFIG_COMPILE_SDK)
+#if CONFIG_ADC_TELINK_TL521X
 /*
- * The SD ADC eFuse calibration API is part of the precompiled BLE SDK
- * library only; the SDK source tree does not export it.
+ * The SD ADC eFuse calibration API is provided by both the precompiled BLE
+ * SDK library and the SDK source tree (drivers/TL521X/lib/src/efuse.c); it
+ * is not declared in lib/include/efuse.h, so declare it here.
  *
  * efuse_calib_sd_adc_vref() takes one enable flag per calibration group:
  * 1 loads the group gain/offset values from eFuse, 0 keeps the ATE
@@ -240,7 +241,7 @@ void soc_early_init_hook(void)
 	/* SWS: 1M = low power, 10K = more robust; use 10K if SWire is unstable. */
 	gpio_set_up_down_res(GPIO_SWS, GPIO_PIN_PULLUP_1M);
 
-#if CONFIG_ADC_TELINK_TL521X && defined(CONFIG_COMPILE_SDK)
+#if CONFIG_ADC_TELINK_TL521X
 	/* Load the per-chip SD ADC calibration values from eFuse. */
 	g_adc_calib_flag = efuse_calib_sd_adc_vref(ADC_CALIB_SINGLE_GPIO_FLAG,
 						   ADC_CALIB_VBAT_FLAG,
@@ -359,7 +360,7 @@ void soc_tlx_restore(void)
 	 * setting in soc_early_init_hook() is still in effect here.
 	 */
 
-#if CONFIG_ADC_TELINK_TL521X && defined(CONFIG_COMPILE_SDK)
+#if CONFIG_ADC_TELINK_TL521X
 	if (g_adc_calib_flag == DRV_API_SUCCESS) {
 		g_adc_calib_flag = efuse_calib_sd_adc_vref(ADC_CALIB_SINGLE_GPIO_FLAG,
 							   ADC_CALIB_VBAT_FLAG,
