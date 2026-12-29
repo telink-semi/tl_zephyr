@@ -1,4 +1,6 @@
 /*
+ * Copyright (c) 2025-2026 Telink
+ *
  * SPDX-License-Identifier: Apache-2.0
  *
  * Application-owned Zigbee configuration entry point.
