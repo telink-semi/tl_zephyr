@@ -715,7 +715,7 @@ void platformRadioProcess(otInstance *aInstance)
 			 * it never leaves TX and blocks both OT and Zigbee TX
 			 * forever. Deliver it anyway; drop the stale mirror state.
 			 */
-			printf("radio: recovered dropped TX_DONE, sState=%d\n", (int)sState);
+			LOG_WRN("recovered dropped TX_DONE, stale sState=%d", (int)sState);
 			sState = OT_RADIO_STATE_RECEIVE;
 		}
 		handle_tx_done(aInstance);
@@ -968,11 +968,11 @@ otError otPlatRadioTransmit(otInstance *aInstance, otRadioFrame *aPacket)
 		 * TxDone that can never arrive. run_tx_task() re-asserts
 		 * sState = TRANSMIT itself.
 		 */
-		printf("radio: tx forced, stale sState=%d\n", (int)sState);
+		LOG_DBG("tx forced, stale sState=%d", (int)sState);
 	}
 
 	if (run_tx_task(aInstance) != 0) {
-		printf("radio: tx rejected, tx_job still pending\n");
+		LOG_DBG("tx rejected, tx_job still pending");
 		error = OT_ERROR_INVALID_STATE;
 	}
 
