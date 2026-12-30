@@ -5,7 +5,7 @@
  */
 
 #include <zephyr/drivers/hwinfo.h>
-#include <ext_driver/ext_pm.h>
+#include <ext_pm.h>
 #include <string.h>
 #include <flash.h>
 #include <flash/flash_common.h>

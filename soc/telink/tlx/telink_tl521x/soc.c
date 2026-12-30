@@ -7,7 +7,7 @@
 #include <sys.h>
 #include <clock.h>
 #include <gpio.h>
-#include <ext_driver/ext_pm.h>
+#include <ext_pm.h>
 #include "rf_common.h"
 #include "flash.h"
 #include <watchdog.h>

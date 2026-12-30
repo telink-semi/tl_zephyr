@@ -7,7 +7,7 @@
 #include <sys.h>
 #include <clock.h>
 #include <gpio.h>
-#include <ext_driver/ext_pm.h>
+#include <ext_pm.h>
 #include "rf_common.h"
 #include "flash.h"
 #include <watchdog.h>
@@ -246,7 +246,7 @@ void soc_early_init_hook(void)
 
 	case CLK_96MHZ:
 #if CONFIG_PM
-		pm_set_dig_ldo_voltage(DIG_LDO_TRIM_0P1025V);
+		pm_set_dig_ldo_voltage(DIG_LDO_TRIM_1P025V);
 #endif
 		PLL_192M_CCLK_96M_HCLK_48M_PCLK_48M_MSPI_48M;
 		break;
@@ -349,7 +349,7 @@ void soc_tlx_restore(void)
 
 	case CLK_96MHZ:
 #if CONFIG_PM
-		pm_set_dig_ldo_voltage(DIG_LDO_TRIM_0P1025V);
+		pm_set_dig_ldo_voltage(DIG_LDO_TRIM_1P025V);
 #endif
 		PLL_192M_CCLK_96M_HCLK_48M_PCLK_48M_MSPI_48M;
 		break;
