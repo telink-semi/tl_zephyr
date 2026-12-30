@@ -103,6 +103,7 @@ struct tlx_data {
 	bool promiscuous;
 	volatile bool is_started;
 	volatile bool ack_handler_en;
+	volatile bool ack_accepted;
 	volatile bool rf_mode_154;
 	volatile uint8_t ack_sn;
 	uint16_t current_channel;

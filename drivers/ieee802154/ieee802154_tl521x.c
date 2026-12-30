@@ -853,6 +853,7 @@ __GENERIC_SECTION(.ram_code) static void tl521x_rf_rx_isr(void)
 				}
 			}
 #endif
+			tlx->ack_accepted = true;
 			tl521x_handle_ack(dev, payload, length, rx_time);
 			tlx->ack_handler_en = false;
 		}
@@ -1336,16 +1337,31 @@ __GENERIC_SECTION(.ram_code) void stimer_rf_handler(const void *param)
 #endif /* TLX_STIMER_WFI_OPTIMIZATION */
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-_attribute_ram_code_ void tlx_rf_tx_is_sending(void)
+_attribute_ram_code_ void tlx_rf_abort_for_ble(void)
 {
 	const struct device *dev = DEVICE_DT_INST_GET(0);
 	struct tl521x_data *tlx = dev->data;
 
 	if (tl521x_rf_zigbee_tx_is_sending == TL521X_RF_ZIGBEE_TX_IS_SENDING) {
+		/*
+		 * The frame is cut mid-air, so no TX interrupt follows: this give
+		 * is the only wake-up for the waiting tx_wait. The ACK wait has
+		 * not started yet, so ack_wait is left alone; the aborted TX is
+		 * reported through the STOPPED state above.
+		 */
 		tl521x_rf_zigbee_tx_is_sending = TL521X_RF_ZIGBEE_TX_IS_STOPPED;
-		/* release tx semaphore */
 		k_sem_give(&tlx->tx_wait);
-		/* release ack semaphore */
+		return;
+	}
+
+	/*
+	 * The frame went out and the caller may be waiting for its ACK. Release
+	 * that wait so the interrupted exchange is reported: the matching ACK
+	 * never arrived, so ack_accepted stays false and the result is not
+	 * mistaken for a successful transmission.
+	 */
+	if (tlx->ack_handler_en) {
+		tlx->ack_handler_en = false;
 		k_sem_give(&tlx->ack_wait);
 	}
 }
@@ -1390,6 +1406,7 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 
 	uint32_t r;
 	int status = 0;
+	bool ack_required = false;
 	struct tl521x_data *tlx = dev->data;
 
 	/* check for supported mode */
@@ -1678,13 +1695,15 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 		 * ~192 us after TX done, before this thread is scheduled to set
 		 * the state after k_sem_take(tx_wait).
 		 */
-		if ((frag->data[0] & IEEE802154_FRAME_FCF_ACK_REQ_MASK) ==
-		    IEEE802154_FRAME_FCF_ACK_REQ_ON) {
+		ack_required = (frag->data[0] & IEEE802154_FRAME_FCF_ACK_REQ_MASK) ==
+			       IEEE802154_FRAME_FCF_ACK_REQ_ON;
+		if (ack_required) {
 			tlx->ack_sn = frag->data[IEEE802154_FRAME_LENGTH_FCF];
 			tlx->ack_handler_en = true;
 		} else {
 			tlx->ack_handler_en = false;
 		}
+		tlx->ack_accepted = false;
 
 		/* start transmission */
 		rf_set_txmode();
@@ -1734,6 +1753,7 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 		if (tl521x_rf_zigbee_tx_is_sending == TL521X_RF_ZIGBEE_TX_IS_STOPPED) {
 			rf_set_rxmode();
+			tlx->ack_handler_en = false;
 			status = -EIO;
 		}
 
@@ -1742,10 +1762,24 @@ static int tl521x_tx(const struct device *dev, enum ieee802154_tx_mode mode, str
 	}
 
 	/* wait for ACK if requested */
-	if (!status && tlx->ack_handler_en) {
-		if (k_sem_take(&tlx->ack_wait, K_MSEC(TL521X_ACK_WAIT_TIME_MS)) != 0) {
-			tlx->ack_handler_en = false;
-			status = -ENOMSG;
+	if (!status && ack_required) {
+		int rc = k_sem_take(&tlx->ack_wait, K_MSEC(TL521X_ACK_WAIT_TIME_MS));
+
+		/*
+		 * The semaphore is released both by a matching ACK and by the BLE
+		 * switch aborting the wait, so only ack_accepted, set in the RX
+		 * interrupt on a sequence number match, confirms this frame. A
+		 * timeout means the ACK really never arrived.
+		 */
+		r = irq_lock();
+		bool ack_accepted = tlx->ack_accepted;
+
+		tlx->ack_handler_en = false;
+		tlx->ack_accepted = false;
+		irq_unlock(r);
+
+		if (!ack_accepted) {
+			status = (rc != 0) ? -ENOMSG : -EIO;
 		}
 	}
 
