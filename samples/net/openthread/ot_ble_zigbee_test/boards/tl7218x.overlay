@@ -1,0 +1,22 @@
+/*
+ * Copyright (c) 2024 Telink Semiconductor
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/ {
+	chosen {
+		zephyr,shell-uart = &uart0;
+	};
+};
+
+/*
+ * The Telink Zigbee stack keeps its NV (network keys, frame counters, ...) at
+ * 0xE6000-0xFBFFF and its factory config at 0xFC000-0xFE000, which overlaps the
+ * default "storage" partition used by Zephyr settings/NVS (0xF4000-0xFE000).
+ * The application image ends well below 0xD4000, so relocate the 40 KB NVS
+ * area to the free gap in front of the Zigbee NV.
+ */
+&storage_partition {
+	reg = <0x000d4000 0x0000a000>;
+};

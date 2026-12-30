@@ -7,11 +7,12 @@
 #define DT_DRV_COMPAT telink_tlx_zb
 
 #define LOG_MODULE_NAME ieee802154_tlx
-#if defined(CONFIG_IEEE802154_DRIVER_LOG_LEVEL)
-#define LOG_LEVEL CONFIG_IEEE802154_DRIVER_LOG_LEVEL
-#else
+/*
+ * This driver executes in the BLE / 802.15.4 interrupt path. Logging is
+ * compiled out entirely: the RX/TX ISRs and the RF switch callbacks (which
+ * run from the BLE scheduler IRQ) must never block on the console.
+ */
 #define LOG_LEVEL LOG_LEVEL_NONE
-#endif
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(LOG_MODULE_NAME);
@@ -22,12 +23,17 @@ LOG_MODULE_REGISTER(LOG_MODULE_NAME);
 #include <zephyr/drivers/interrupt_controller/riscv_plic.h>
 #if defined(CONFIG_NET_L2_OPENTHREAD)
 #include <zephyr/net/openthread.h>
+#include <openthread/thread.h>
 #endif
 
 #include <zephyr/pm/device.h>
 #include <zephyr/pm/policy.h>
 
 #include "ieee802154_tlx.h"
+
+#if defined(CONFIG_ZIGBEE_ENABLE)
+#include "zigbee_radio.h"
+#endif
 
 #include "ieee802154_tlx_frame.c"
 
@@ -39,6 +45,17 @@ LOG_MODULE_REGISTER(LOG_MODULE_NAME);
 #include "clock.h"
 #include "tlx_bt.h"
 #include "drivers.h"
+/* 250 kbps: 16 us per symbol, 2 symbols per byte. */
+#define TLX_AIR_TIME_PER_BYTE_US 32
+/* Margin for the ACK TX-done wait (interrupt latency, scheduling). */
+#define TLX_ACK_TX_MARGIN_US     200
+
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
+#include "stack/thread/thd_task.h"
+
+/* ACK turnaround (192 us) plus an 27-byte ACK frame(1280us). */
+#define TLX_ACK_GUARD_US         1280
+#endif
 
 #if (CONFIG_SOC_RISCV_TELINK_TL323X || CONFIG_SOC_RISCV_TELINK_TL721X) &&                          \
 	CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
@@ -63,6 +80,12 @@ LOG_MODULE_REGISTER(LOG_MODULE_NAME);
 static const struct device *flash_device = DEVICE_DT_GET(DT_CHOSEN(zephyr_flash_controller));
 #endif /* CONFIG_IEEE802154_TLX_MAC_FLASH */
 
+#if defined(CONFIG_ZIGBEE_ENABLE)
+/* zigbee_radio.c */
+extern void zigbee_tx_handler(void);
+extern void zigbee_rx_handler(uint8_t *pBuf, bool *acked);
+#endif /* CONFIG_ZIGBEE_ENABLE */
+
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 #include "debug_gpio.h"
 K_SEM_DEFINE(ieee802154_task_ready_sem, 0, 1);
@@ -75,7 +98,7 @@ static volatile uint8_t tlx_rf_zigbee_tx_is_sending;
 extern bool tlksdk_thd_checkIsInsertTask1(void); /* todo: need to be changed */
 extern uint32_t tlksdk_thd_getInsertTask1PostTick(void);
 /* defined in tlx_bt_init.c: true = RF is in 802.15.4 mode */
-extern volatile bool tlx_rf_802154_mode;
+extern volatile bool rf_802154_granted;
 #endif /*CONFIG_IEEE802154_TLX_BLE_COEXIST*/
 
 #ifdef CONFIG_OPENTHREAD_FTD
@@ -98,10 +121,16 @@ __attribute__((section(".bss")))
 #endif
 __aligned(4) uint8_t txpkt_buffer[TLX_TRX_LENGTH] = {0};
 
+#if CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
+__attribute__((section(".bss")))
+#endif
+__aligned(4) uint8_t ackpkt_buffer[TLX_ACK_TRX_LENGTH] = {0};
+
 /* TLX data structure */
 static struct tlx_data data = {
 	.rx_buffer = rxpkt_buffer,
 	.tx_buffer = txpkt_buffer,
+	.ack_buffer = ackpkt_buffer,
 #ifdef CONFIG_OPENTHREAD_FTD
 	.src_match_table = &src_match_table,
 #endif /* CONFIG_OPENTHREAD_FTD */
@@ -110,6 +139,7 @@ static struct tlx_data data = {
 	.mac_keys = &mac_keys,
 };
 
+volatile bool rf_250k_phy_ready;
 #if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 extern bool isThreadCommissioned;
 volatile bool isFirstCcaBeforeTx = true;
@@ -551,21 +581,28 @@ ALWAYS_INLINE static void tlx_update_rssi_and_lqi(const struct device *dev, stru
 }
 
 /* Prepare TX buffer */
-ALWAYS_INLINE static void tlx_set_tx_payload(const struct device *dev, uint8_t *payload,
+ALWAYS_INLINE static void tlx_fill_tx_buffer(uint8_t *buf, uint8_t *payload,
 					     uint8_t payload_len)
 {
-	struct tlx_data *tlx = dev->data;
 	unsigned char rf_data_len;
 	unsigned int rf_tx_dma_len;
 
 	rf_data_len = payload_len + 1;
 	rf_tx_dma_len = rf_tx_packet_dma_len(rf_data_len);
-	tlx->tx_buffer[0] = rf_tx_dma_len & 0xff;
-	tlx->tx_buffer[1] = (rf_tx_dma_len >> 8) & 0xff;
-	tlx->tx_buffer[2] = (rf_tx_dma_len >> 16) & 0xff;
-	tlx->tx_buffer[3] = (rf_tx_dma_len >> 24) & 0xff;
-	tlx->tx_buffer[4] = payload_len + IEEE802154_FCS_LENGTH;
-	memcpy(tlx->tx_buffer + TLX_PAYLOAD_OFFSET, payload, payload_len);
+	buf[0] = rf_tx_dma_len & 0xff;
+	buf[1] = (rf_tx_dma_len >> 8) & 0xff;
+	buf[2] = (rf_tx_dma_len >> 16) & 0xff;
+	buf[3] = (rf_tx_dma_len >> 24) & 0xff;
+	buf[4] = payload_len + IEEE802154_FCS_LENGTH;
+	memcpy(buf + TLX_PAYLOAD_OFFSET, payload, payload_len);
+}
+
+ALWAYS_INLINE static void tlx_set_tx_payload(const struct device *dev, uint8_t *payload,
+					     uint8_t payload_len)
+{
+	struct tlx_data *tlx = dev->data;
+
+	tlx_fill_tx_buffer(tlx->tx_buffer, payload, payload_len);
 }
 
 /* Handle acknowledge packet */
@@ -593,8 +630,14 @@ ALWAYS_INLINE static void tlx_handle_ack(const struct device *dev, const void *b
 		if (ieee802154_handle_ack(tlx->iface, ack_pkt) != NET_OK) {
 			LOG_INF("ACK packet not handled - releasing.");
 		}
-		k_sem_give(&tlx->ack_wait);
 	} while (0);
+
+	/*
+	 * An ACK with the expected sequence number has been received. Release
+	 * the TX path even if the frame could not be handed to the net stack,
+	 * otherwise the caller waits for the full ACK timeout and retries.
+	 */
+	k_sem_give(&tlx->ack_wait);
 
 	if (ack_pkt) {
 		net_pkt_unref(ack_pkt);
@@ -716,29 +759,99 @@ ALWAYS_INLINE static bool tlx_send_ack(const struct device *dev, struct ieee8021
 				    &ack_buf[ack_len - THREAD_FRAME_SECCTRL_MIC_LENGTH],
 				    THREAD_FRAME_SECCTRL_MIC_LENGTH)) {
 				LOG_WRN("encrypt ack failed");
+				rf_set_irq_mask(FLD_RF_IRQ_TX);
 				return false;
 			}
 		}
 
-		tlx_set_tx_payload(dev, ack_buf, ack_len);
+		tlx_fill_tx_buffer(tlx->ack_buffer, ack_buf, ack_len);
+		/*
+		 * ACK air time: PHY header (6 B) + MAC frame + FCS (2 B), at
+		 * 32 us/byte. ack_len is bounded by sizeof(ack_buf), so CSL and
+		 * enhanced ACKs with security are covered as well.
+		 */
+		uint32_t ack_wait_us = ((uint32_t)ack_len + 8) * TLX_AIR_TIME_PER_BYTE_US +
+				       TLX_ACK_TX_MARGIN_US;
+		bool ack_tx_done = false;
+
+		/* Drop a stale completion before starting this transmission. */
+		rf_clr_irq_status(FLD_RF_IRQ_TX);
+
 		uint32_t t1 = (stimer_get_tick() - t0) / SYSTEM_TIMER_TICK_1US;
 
 		if (t1 < CONFIG_IEEE802154_TLX_SET_TXRX_DELAY_US) {
 			delay_us(CONFIG_IEEE802154_TLX_SET_TXRX_DELAY_US - t1);
 		}
-		rf_tx_pkt(tlx->tx_buffer);
-		while (!rf_get_irq_status(FLD_RF_IRQ_TX) &&
-		       !clock_time_exceed(stimer_get_tick(), 1000)) {
+		rf_tx_pkt(tlx->ack_buffer);
+		uint32_t tickNow = stimer_get_tick();
+
+		while (!clock_time_exceed(tickNow, ack_wait_us)) {
+			if (rf_get_irq_status(FLD_RF_IRQ_TX)) {
+				ack_tx_done = true;
+				break;
+			}
 		}
 		rf_clr_irq_status(FLD_RF_IRQ_TX);
 		rf_set_irq_mask(FLD_RF_IRQ_TX);
+
+		if (!ack_tx_done) {
+			LOG_WRN("ACK TX timeout");
+			return false;
+		}
 	} else {
+		rf_set_irq_mask(FLD_RF_IRQ_TX);
 		LOG_ERR("Failed to create ACK.");
 		return false;
 	}
 
 	return true;
 }
+
+#if defined(CONFIG_ZIGBEE_ENABLE)
+extern char mac_zb_idle_flag(void);
+#define TLX_ZIGBEE_BUSY() (!mac_zb_idle_flag())
+#else
+#define TLX_ZIGBEE_BUSY() false
+#endif
+
+/*
+ * Coexistence diagnostics (observation only, no influence on arbitration):
+ * how often a Thread radio operation had to be refused because the RF was
+ * still owned by the other side.
+ */
+static volatile uint32_t tlx_coex_blocked_by_zb;
+static volatile uint32_t tlx_coex_blocked_by_tx;
+
+void tlx_coex_stats_get(uint32_t *blocked_by_zb, uint32_t *blocked_by_tx)
+{
+	*blocked_by_zb = tlx_coex_blocked_by_zb;
+	*blocked_by_tx = tlx_coex_blocked_by_tx;
+}
+
+#if defined(CONFIG_ZIGBEE_ENABLE) && defined(CONFIG_NET_L2_OPENTHREAD)
+/*
+ * Zigbee and Thread share the same radio. While Thread has not been started
+ * (OpenThread role is still OT_DEVICE_ROLE_DISABLED) received frames only
+ * belong to Zigbee: delivering them to the net stack would make OpenThread
+ * put the shared radio back to sleep.
+ */
+static bool tlx_thread_is_working(void)
+{
+	static struct openthread_context *ot_ctx;
+	otDeviceRole role;
+
+	if (ot_ctx == NULL) {
+		ot_ctx = openthread_get_default_context();
+	}
+	if ((ot_ctx == NULL) || (ot_ctx->instance == NULL)) {
+		return false;
+	}
+
+	role = otThreadGetDeviceRole(ot_ctx->instance);
+
+	return role != OT_DEVICE_ROLE_DISABLED;
+}
+#endif /* CONFIG_ZIGBEE_ENABLE && CONFIG_NET_L2_OPENTHREAD */
 
 /* RX IRQ handler */
 __GENERIC_SECTION(.ram_code) static void tlx_rf_rx_isr(void)
@@ -754,7 +867,27 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_rx_isr(void)
 	shouldPowerDownRFEarly = false;
 #endif
 
-	dma_chn_dis(DMA1);
+	/* Stop the RF RX DMA: its destination is rx_buffer, so a frame arriving
+	 * while this one is parsed must not overwrite it.
+	 */
+	rf_dma_chn_dis(RF_RX_DMA);
+
+#if defined(CONFIG_ZIGBEE_ENABLE)
+	bool acked = false;
+
+	zigbee_rx_handler(tlx->rx_buffer, &acked);
+#if defined(CONFIG_NET_L2_OPENTHREAD)
+	/*
+	 * Before Thread is started, Zigbee owns the radio: return right after
+	 * Zigbee handled the frame instead of passing it to the net stack.
+	 * Otherwise OpenThread would process it, call otPlatRadioSleep() ->
+	 * stop() and turn the shared radio off.
+	 */
+	if (!tlx_thread_is_working()) {
+		goto exit;
+	}
+#endif /* CONFIG_NET_L2_OPENTHREAD */
+#endif /* CONFIG_ZIGBEE_ENABLE */
 
 	if (!rf_zigbee_packet_crc_ok(tlx->rx_buffer)) {
 		reason = IEEE802154_RX_FAIL_NOT_RECEIVED;
@@ -802,6 +935,7 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_rx_isr(void)
 				}
 			}
 #endif
+			tlx->ack_accepted = true;
 			tlx_handle_ack(dev, payload, length, rx_time);
 			tlx->ack_handler_en = false;
 		}
@@ -869,7 +1003,7 @@ exit:
 #endif
 	{
 		rf_set_rxmode();
-		dma_chn_en(DMA1);
+		rf_dma_chn_en(RF_RX_DMA);
 	}
 }
 
@@ -889,6 +1023,22 @@ __GENERIC_SECTION(.ram_code) static void tlx_rf_tx_isr(void)
 	/* clear 802.15.4 tx sending flag */
 	tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_IDLE;
 #endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
+
+#if defined(CONFIG_ZIGBEE_ENABLE)
+	zigbee_tx_handler();
+#if defined(CONFIG_NET_L2_OPENTHREAD)
+	/*
+	 * Before Thread is started, Zigbee owns the radio: return right after
+	 * Zigbee handled the frame instead of passing it to the net stack.
+	 * Otherwise OpenThread would process it, call otPlatRadioSleep() ->
+	 * stop() and turn the shared radio off.
+	 */
+	if (!tlx_thread_is_working()) {
+		rf_set_rxmode();
+		return;
+	}
+#endif /* CONFIG_NET_L2_OPENTHREAD */
+#endif /* CONFIG_ZIGBEE_ENABLE */
 
 	/* set to rx mode */
 #if CONFIG_SOC_RISCV_TELINK_TL323X && CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
@@ -922,8 +1072,6 @@ __GENERIC_SECTION(.ram_code) void tlx_rf_isr(const void *arg)
 		rf_clr_irq_status(FLD_RF_IRQ_ALL);
 	}
 }
-
-volatile bool tlx_rf_zigbee_250K_mode;
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 __attribute__((noinline)) void tlx_init_802154_rf_hw(void)
@@ -969,6 +1117,19 @@ __attribute__((noinline)) void tlx_init_802154_rf_hw(void)
 	}
 }
 
+/*
+ * Seed the channel that tlx_init_802154_rf_hw() restores at every
+ * BLE -> 802.15.4 window. Before OpenThread is started nothing else sets
+ * current_channel, so each window would leave the shared RF on its reset
+ * frequency and the Zigbee stack could not receive.
+ */
+void tlx_prepare_802154_channel(uint16_t channel)
+{
+	struct tlx_data *tlx = DEVICE_DT_INST_GET(0)->data;
+
+	tlx->current_channel = channel;
+}
+
 ALWAYS_INLINE static int tlx_start_radio(struct tlx_data *tlx)
 {
 #if CONFIG_SOC_RISCV_TELINK_TL323X
@@ -980,10 +1141,10 @@ ALWAYS_INLINE static int tlx_start_radio(struct tlx_data *tlx)
 		/* whether the Bluetooth stack task is IDLE:  0:  idle,  1:  busy */
 		/* Only wait for the insert time slot to release RF when RF is not already in
 		 * 802.15.4 mode (i.e. held by BLE). In post-join permanent mode (insert task
-		 * stopped) tlx_rf_802154_mode is always true, so skip this to avoid k_sem_take
+		 * stopped) rf_802154_granted is always true, so skip this to avoid k_sem_take
 		 * blocking forever
 		 */
-		if (!tlksdk_thd_checkIsInsertTask1() && !tlx_rf_802154_mode) {
+		if (!tlksdk_thd_checkIsInsertTask1() && !rf_802154_granted) {
 			/* LOG_ERR("tlx ble busy"); */
 			k_sem_take(&ieee802154_task_ready_sem, K_FOREVER);
 			/* LOG_ERR("tlx ieee802154 task ready sem"); */
@@ -1004,10 +1165,11 @@ ALWAYS_INLINE static int tlx_start_radio(struct tlx_data *tlx)
 	tlx_disable_pm(tlx);
 	/* check if RF is already started */
 	if (!tlx->is_started) {
+		LOG_DBG("first start, ch=%u", tlx->current_channel);
 #ifdef CONFIG_DYNAMIC_INTERRUPTS
 		irq_connect_dynamic(DT_INST_IRQN(0), DT_INST_IRQ(0, priority), tlx_rf_isr, NULL, 0);
 #endif /* CONFIG_DYNAMIC_INTERRUPTS */
-		if (!tlx_rf_zigbee_250K_mode) {
+		if (!rf_250k_phy_ready) {
 			if (tlx->rf_mode_154 == false) {
 #if CONFIG_SOC_RISCV_TELINK_TL323X || CONFIG_SOC_RISCV_TELINK_TL322X ||                            \
 	CONFIG_SOC_RISCV_TELINK_TL721X
@@ -1031,7 +1193,7 @@ ALWAYS_INLINE static int tlx_start_radio(struct tlx_data *tlx)
 #endif
 			rf_mode_init();
 			rf_set_zigbee_250K_mode();
-			tlx_rf_zigbee_250K_mode = true;
+			rf_250k_phy_ready = true;
 		}
 		rf_set_rx_maxlen(144);
 		rf_set_tx_dma(1, TLX_TRX_LENGTH);
@@ -1064,10 +1226,23 @@ ALWAYS_INLINE static int tlx_start_radio(struct tlx_data *tlx)
 
 ALWAYS_INLINE static int tlx_stop_radio(struct tlx_data *tlx)
 {
+#ifdef CONFIG_ZIGBEE_ENABLE
+	/*
+	 * Zigbee owns the RF and expects it to stay in RX permanently.
+	 * Another L2 layer sharing the same net_if (e.g. OpenThread's SubMac
+	 * going to sleep) calls stop() and would disable IRQ_ZB_RT. The
+	 * Zigbee stack later puts the RF back into RX mode, but the PLIC line
+	 * stays disabled, so no RF interrupt is ever delivered.
+	 */
+	if (tlx->is_started) {
+		LOG_DBG("stop ignored, Zigbee owns the RF");
+		return 0;
+	}
+#endif
 	/* check if RF is already stopped */
 	if (tlx->is_started) {
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-		if (!tlksdk_thd_checkIsInsertTask1() && !tlx_rf_802154_mode) {
+		if (!tlksdk_thd_checkIsInsertTask1() && !rf_802154_granted) {
 			/* LOG_ERR("tlx ble busy"); */
 			k_sem_take(&ieee802154_task_ready_sem, K_FOREVER);
 			/* LOG_ERR("tlx ieee802154 task ready sem"); */
@@ -1101,7 +1276,7 @@ ALWAYS_INLINE static int tlx_stop_radio(struct tlx_data *tlx)
 		rf_reset_dma();
 		rf_baseband_reset();
 #endif
-		tlx_rf_zigbee_250K_mode = false;
+		rf_250k_phy_ready = false;
 #endif
 #endif /* CONFIG_PM_DEVICE */
 		tlx->is_started = false;
@@ -1210,7 +1385,13 @@ static void tlx_iface_init(struct net_if *iface)
 	net_if_set_link_addr(iface, mac, IEEE802154_FRAME_LENGTH_ADDR_EXT, NET_LINK_IEEE802154);
 	tlx->iface = iface;
 
+	LOG_DBG("802.15.4 interface initialized");
+
 	ieee802154_init(iface);
+
+#if defined(CONFIG_ZIGBEE_ENABLE)
+	zigbee_radio_init(iface);
+#endif /* CONFIG_ZIGBEE_ENABLE */
 }
 
 /* API implementation: get_capabilities */
@@ -1236,6 +1417,21 @@ RAM_CODE_SECTION_IEEE802154
 static int tlx_cca(const struct device *dev)
 {
 	ARG_UNUSED(dev);
+	/*
+	 * Zigbee is not idle (CSMA, TX in flight or waiting for the peer's MAC
+	 * ACK): rf_set_rxmode() below would disturb it, so report the channel as
+	 * busy instead.
+	 *
+	 * Block for one tick before returning: the OpenThread thread is
+	 * cooperative, so only a real sleep lets the lower-priority Zigbee pump
+	 * run and move the MAC state machine towards idle.
+	 */
+	if (TLX_ZIGBEE_BUSY()) {
+		tlx_coex_blocked_by_zb++;
+		LOG_DBG("CCA blocked by Zigbee (%u)", tlx_coex_blocked_by_zb);
+		k_sleep(K_TICKS(1));
+		return -EBUSY;
+	}
 
 #if CONFIG_PM_DEVICE && CONFIG_IEEE802154_TLX_OPTIMIZATION
 	if (isFirstCcaBeforeTx && isThreadCommissioned) {
@@ -1327,16 +1523,31 @@ __GENERIC_SECTION(.ram_code) void stimer_rf_handler(const void *param)
 #endif
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-_attribute_ram_code_ void tlx_rf_tx_is_sending(void)
+_attribute_ram_code_ void tlx_rf_abort_for_ble(void)
 {
 	const struct device *dev = DEVICE_DT_INST_GET(0);
 	struct tlx_data *tlx = dev->data;
 
 	if (tlx_rf_zigbee_tx_is_sending == TLX_RF_ZIGBEE_TX_IS_SENDING) {
+		/*
+		 * The frame is cut mid-air, so no TX interrupt follows: this give
+		 * is the only wake-up for the waiting tx_wait. The ACK wait has
+		 * not started yet, so ack_wait is left alone; the aborted TX is
+		 * reported through the STOPPED state above.
+		 */
 		tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_STOPPED;
-		/* release tx semaphore */
 		k_sem_give(&tlx->tx_wait);
-		/* release ack semaphore */
+		return;
+	}
+
+	/*
+	 * The frame went out and the caller may be waiting for its ACK. Release
+	 * that wait so the interrupted exchange is reported: the matching ACK
+	 * never arrived, so ack_accepted stays false and the result is not
+	 * mistaken for a successful transmission.
+	 */
+	if (tlx->ack_handler_en) {
+		tlx->ack_handler_en = false;
 		k_sem_give(&tlx->ack_wait);
 	}
 }
@@ -1379,7 +1590,9 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 {
 	ARG_UNUSED(pkt);
 
+	uint32_t r;
 	int status = 0;
+	bool ack_required = false;
 	struct tlx_data *tlx = dev->data;
 
 	/* check for supported mode */
@@ -1393,12 +1606,7 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 	}
 
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-	/* lock interrupts */
-	unsigned int r = irq_lock();
-
 	tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_SENDING;
-	/* unlock interrupts */
-	irq_unlock(r);
 #endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
 
 	struct ieee802154_frame frame;
@@ -1416,7 +1624,13 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 			    tlx_ieee802154_ie_csl_search(frame.payload, frame.payload_len)) {
 				enc_rounds = 2;
 			} else {
-				LOG_WRN("frame already secured, send directly");
+				/* Hot path: aggregate instead of one UART line per TX. */
+				static uint32_t enc_direct_cnt;
+
+				if ((++enc_direct_cnt % 100) == 1) {
+					LOG_WRN("frame already secured, send directly (cnt=%u)",
+						enc_direct_cnt);
+				}
 				break;
 			}
 		}
@@ -1608,31 +1822,65 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
 	/* lock interrupts */
 	r = irq_lock();
-	bool rf_zigbee_tx_is_stopped = tlx_rf_zigbee_tx_is_sending == TLX_RF_ZIGBEE_TX_IS_STOPPED;
 	uint32_t ScanPostTick = tlksdk_thd_checkIsInsertTask1()
 					? tlksdk_thd_getInsertTask1PostTick() | 1
 					: 0; /* todo: api should be updated */
 	/* unlock interrupts */
 	irq_unlock(r);
 
-	/* whether the Bluetooth stack task is IDLE:  0:  idle,  1:  busy */
-	if (ScanPostTick &&
-	    (unsigned int)(ScanPostTick - stimer_get_tick()) < 5 * SYSTEM_TIMER_TICK_1MS) {
-		k_sleep(K_MSEC(1 + (unsigned int)(ScanPostTick - stimer_get_tick()) /
-					   SYSTEM_TIMER_TICK_1MS));
+	/*
+	 * Leave enough room in the current grant window for RF setup, the frame
+	 * itself and the ACK. If it does not fit, skip this window and let the
+	 * SubMac retry in the next one: a TX that the BLE scheduler cuts off
+	 * corrupts BLE traffic and only ends in a wait timeout.
+	 *
+	 * The difference is evaluated as signed because a post tick that has
+	 * already passed wraps the unsigned difference to ~2^32 ticks (~179 s
+	 * at 24 MHz) instead of a negative value.
+	 */
+	if (ScanPostTick && (status == 0)) {
+		int32_t insert_tick_left = (int32_t)(ScanPostTick - stimer_get_tick());
+		int32_t tx_need_tick =
+			(int32_t)((CONFIG_IEEE802154_TLX_SET_TXRX_DELAY_US +
+				   (uint32_t)(frag->len + 7) * TLX_AIR_TIME_PER_BYTE_US +
+				   TLX_ACK_GUARD_US) *
+				  SYSTEM_TIMER_TICK_1US);
+
+		if (insert_tick_left < tx_need_tick) {
+			status = -EBUSY;
+		}
 	}
 #endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
 
-	if (
-#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-		status || rf_zigbee_tx_is_stopped
-#else
-		status
-#endif /* CONFIG_IEEE802154_TLX_BLE_COEXIST */
-	) {
+	if (status) {
 		/* skip 802.15.4 RF TX operation */
-		status = -EIO;
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
+		tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_IDLE;
+#endif
+		tlx->ack_handler_en = false;
+
+		/*
+		 * A frame that does not fit the coexistence window is refused with
+		 * -EBUSY; keep that so the SubMac backs off and retries in the next
+		 * window instead of reporting an aborted transmission. Other
+		 * failures (malformed or unencryptable frame) stay -EIO.
+		 */
+		return (status == -EBUSY) ? -EBUSY : -EIO;
 	} else {
+		if (TLX_ZIGBEE_BUSY()) {
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
+			tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_IDLE;
+#endif
+			tlx_coex_blocked_by_zb++;
+			LOG_DBG("TX blocked by Zigbee (%u)", tlx_coex_blocked_by_zb);
+
+			/* Let the lower-priority Zigbee pump advance its MAC state. */
+			k_sleep(K_TICKS(1));
+			return -EBUSY;
+		}
+
+		r = irq_lock();
+
 		/* prepare tx buffer */
 		tlx_set_tx_payload(dev, frag->data, frag->len);
 
@@ -1644,12 +1892,39 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 #if CONFIG_SOC_RISCV_TELINK_TL323X && CONFIG_SOC_SERIES_RISCV_TELINK_TLX_RETENTION
 		rf_rx_performance_mode(RF_RX_HIGH_PERFORMANCE);
 #endif
+
+		/*
+		 * Arm the ACK match before the frame goes out: the ACK can arrive
+		 * ~192 us after TX done, before this thread is scheduled to set
+		 * the state after k_sem_take(tx_wait).
+		 */
+		ack_required = (frag->data[0] & IEEE802154_FRAME_FCF_ACK_REQ_MASK) ==
+			       IEEE802154_FRAME_FCF_ACK_REQ_ON;
+		if (ack_required) {
+			tlx->ack_sn = frag->data[IEEE802154_FRAME_LENGTH_FCF];
+			tlx->ack_handler_en = true;
+		} else {
+			tlx->ack_handler_en = false;
+		}
+		tlx->ack_accepted = false;
+
 		rf_set_txmode();
 
 #if defined(CONFIG_NET_PKT_TXTIME)
 		if (mode == IEEE802154_TX_MODE_TXTIME_CCA) {
-			k_sleep(K_TIMEOUT_ABS_TICKS(
-				k_ns_to_ticks_near64(net_pkt_timestamp_ns(pkt))));
+			/*
+			 * Spin on the system timer instead of sleeping: k_sleep() would
+			 * reschedule with interrupts already locked, letting the next
+			 * thread restore the interrupt state and drop the protection
+			 * between rf_set_txmode() and rf_tx_pkt(). delay_us() does not
+			 * need interrupts.
+			 */
+			uint64_t tx_at_ns = net_pkt_timestamp_ns(pkt);
+			uint64_t now_ns = k_ticks_to_ns_floor64(k_uptime_ticks());
+
+			if (tx_at_ns > now_ns) {
+				delay_us((uint32_t)((tx_at_ns - now_ns) / NSEC_PER_USEC));
+			}
 		} else {
 			delay_us(CONFIG_IEEE802154_TLX_SET_TXRX_DELAY_US);
 		}
@@ -1657,10 +1932,12 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 		delay_us(CONFIG_IEEE802154_TLX_SET_TXRX_DELAY_US);
 #endif /* CONFIG_NET_PKT_TXTIME */
 		rf_tx_pkt(tlx->tx_buffer);
-	}
 
-	if (tlx->event_handler) {
-		tlx->event_handler(dev, IEEE802154_EVENT_TX_STARTED, (void *)frag);
+		irq_unlock(r);
+
+		if (tlx->event_handler) {
+			tlx->event_handler(dev, IEEE802154_EVENT_TX_STARTED, (void *)frag);
+		}
 	}
 
 #ifdef TLX_STIMER_WFI_OPTIMIZATION
@@ -1678,44 +1955,48 @@ static int tlx_tx(const struct device *dev, enum ieee802154_tx_mode mode, struct
 		rf_rx_performance_mode(RF_RX_LOW_POWER);
 #endif
 		rf_set_rxmode();
+#ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
+		tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_IDLE;
+#endif
+		tlx->ack_handler_en = false;
+		k_sem_reset(&tlx->tx_wait);
 		status = -EIO;
 	} else {
-		if ((frag->data[0] & IEEE802154_FRAME_FCF_ACK_REQ_MASK) ==
-		    IEEE802154_FRAME_FCF_ACK_REQ_ON) {
-			tlx->ack_sn = frag->data[IEEE802154_FRAME_LENGTH_FCF];
-			tlx->ack_handler_en = true;
-		}
 #ifdef CONFIG_IEEE802154_TLX_BLE_COEXIST
-		/* lock interrupts */
-		r = irq_lock();
-		rf_zigbee_tx_is_stopped =
-			tlx_rf_zigbee_tx_is_sending == TLX_RF_ZIGBEE_TX_IS_STOPPED;
-		/* unlock interrupts */
-		irq_unlock(r);
-
-		if (rf_zigbee_tx_is_stopped) {
+		if (tlx_rf_zigbee_tx_is_sending == TLX_RF_ZIGBEE_TX_IS_STOPPED) {
 			rf_set_rxmode();
+			tlx->ack_handler_en = false;
 			status = -EIO;
 		}
 
-		/* lock interrupts */
-		r = irq_lock();
 		tlx_rf_zigbee_tx_is_sending = TLX_RF_ZIGBEE_TX_IS_IDLE;
-		/* unlock interrupts */
-		irq_unlock(r);
 #endif
 	}
 
 	/* wait for ACK if requested */
-	if (!status && tlx->ack_handler_en) {
+	if (!status && ack_required) {
 #ifdef TLX_STIMER_WFI_OPTIMIZATION
 #if CONFIG_SOC_RISCV_TELINK_TL721X
 		tlx_wfi_direct(300);
 #endif
 #endif
-		if (k_sem_take(&tlx->ack_wait, K_MSEC(TLX_ACK_WAIT_TIME_MS)) != 0) {
-			tlx->ack_handler_en = false;
-			status = -ENOMSG;
+		int rc = k_sem_take(&tlx->ack_wait, K_MSEC(TLX_ACK_WAIT_TIME_MS));
+
+		/*
+		 * The semaphore is released both by a matching ACK and by the BLE
+		 * switch aborting the wait, so only ack_accepted, set in the RX
+		 * interrupt on a sequence number match, confirms this frame. A
+		 * timeout means the ACK really never arrived.
+		 */
+		r = irq_lock();
+		bool ack_accepted = tlx->ack_accepted;
+
+		tlx->ack_handler_en = false;
+		tlx->ack_accepted = false;
+		irq_unlock(r);
+
+		if (!ack_accepted) {
+			status = (rc != 0) ? -ENOMSG : -EIO;
 		}
 	}
 
@@ -1727,6 +2008,14 @@ static int tlx_ed_scan(const struct device *dev, uint16_t duration, energy_scan_
 {
 	if (!done_cb) {
 		return -EINVAL;
+	}
+	/* Keep the radio in RX while Zigbee is not idle. */
+	if (TLX_ZIGBEE_BUSY()) {
+		tlx_coex_blocked_by_zb++;
+		LOG_DBG("ED scan blocked by Zigbee (%u)", tlx_coex_blocked_by_zb);
+		/* Let the lower-priority Zigbee pump advance its MAC state. */
+		k_sleep(K_TICKS(1));
+		return -EBUSY;
 	}
 	/* duration is in ms (from OpenThread).
 	 * Clamp to a reasonable range: at least ~1 ms, at most 1 second.

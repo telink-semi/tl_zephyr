@@ -12,7 +12,7 @@
 
 #if CONFIG_IEEE802154_TELINK_TLX || CONFIG_IEEE802154_TELINK_TL521X
 /* Cleared on open/close, defined by the 802.15.4 TLX/TL521X radio driver. */
-extern volatile bool tlx_rf_zigbee_250K_mode;
+extern volatile bool rf_250k_phy_ready;
 #endif
 
 #define LOG_LEVEL LOG_LEVEL_NONE
@@ -189,7 +189,7 @@ static tlx_bt_host_callback_t vhci_host_cb = {
 static int hci_tlx_open(const struct device *dev, bt_hci_recv_t recv)
 {
 #if CONFIG_IEEE802154_TELINK_TLX || CONFIG_IEEE802154_TELINK_TL521X
-	tlx_rf_zigbee_250K_mode = false;
+	rf_250k_phy_ready = false;
 #endif
 	int status;
 
@@ -254,7 +254,7 @@ static int hci_tlx_close(const struct device *dev)
 #endif /* CONFIG_BT_HCI_HOST && CONFIG_BT_BROADCASTER */
 	tlx_bt_controller_deinit();
 #if CONFIG_IEEE802154_TELINK_TLX || CONFIG_IEEE802154_TELINK_TL521X
-	tlx_rf_zigbee_250K_mode = false;
+	rf_250k_phy_ready = false;
 #endif
 	return 0;
 }

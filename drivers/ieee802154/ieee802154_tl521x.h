@@ -30,6 +30,8 @@
 
 /* Generic */
 #define TL521X_TRX_LENGTH                   (256)
+/* Buffer for the 802.15.4 ACK generated from the RX ISR */
+#define TL521X_ACK_TRX_LENGTH               (128)
 #define TL521X_RSSI_TO_LQI_SCALE            (3)
 #define TL521X_RSSI_TO_LQI_MIN              (-87)
 #define TL521X_CCA_TIME_MAX_US              (200)
@@ -91,6 +93,7 @@ struct tl521x_data {
 	uint8_t mac_addr[IEEE802154_FRAME_LENGTH_ADDR_EXT];
 	uint8_t *rx_buffer;
 	uint8_t *tx_buffer;
+	uint8_t *ack_buffer;
 	struct net_if *iface;
 	struct k_sem tx_wait;
 	struct k_sem ack_wait;
@@ -100,6 +103,7 @@ struct tl521x_data {
 	bool promiscuous;
 	volatile bool is_started;
 	volatile bool ack_handler_en;
+	volatile bool ack_accepted;
 	volatile bool rf_mode_154;
 	volatile uint8_t ack_sn;
 	uint16_t current_channel;
@@ -126,5 +130,7 @@ struct tl521x_data {
 	uint16_t csl_rx_channel;
 #endif /* CONFIG_OPENTHREAD_CSL_RECEIVER */
 };
+
+extern volatile bool rf_250k_phy_ready;
 
 #endif
