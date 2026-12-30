@@ -15,9 +15,9 @@
 
 #include <string.h>
 
-#define DT_DRV_COMPAT telink_tl5x_gpio
+#define DT_DRV_COMPAT telink_tl523x_gpio
 
-struct gpio_tl5x_t {
+struct gpio_tl523x_t {
 	uint8_t input;
 	uint8_t ie;
 	uint8_t oe;
@@ -31,7 +31,7 @@ struct gpio_tl5x_t {
 };
 
 #define GET_GPIO(dev)                                                                              \
-	((volatile struct gpio_tl5x_t *)((const struct gpio_tl5x_config *)dev->config)->gpio_base)
+	((volatile struct gpio_tl523x_t *)((const struct gpio_tl523x_config *)dev->config)->gpio_base)
 
 #define GET_PORT_NUM(gpio)                                                                         \
 	((uint8_t)(((uint32_t)gpio - DT_REG_ADDR(DT_NODELABEL(gpioa))) /                           \
@@ -62,9 +62,9 @@ struct gpio_tl5x_t {
 #define IRQ_GPIO6 ((uint8_t)40u)
 #define IRQ_GPIO7 ((uint8_t)41u)
 
-#define GET_IRQ_NUM(dev) (irq_from_level_2(((const struct gpio_tl5x_config *)dev->config)->irq_num))
+#define GET_IRQ_NUM(dev) (irq_from_level_2(((const struct gpio_tl523x_config *)dev->config)->irq_num))
 #define GET_LV2_IRQ_NUM(irq)  (IRQ_TO_L2(irq) + CONFIG_2ND_LVL_INTR_00_OFFSET)
-#define GET_IRQ_PRIORITY(dev) (((const struct gpio_tl5x_config *)dev->config)->irq_priority)
+#define GET_IRQ_PRIORITY(dev) (((const struct gpio_tl523x_config *)dev->config)->irq_priority)
 
 #define GET_GPIO_BASE_ADDR(gpio) ((uint32_t)(gpio) - (GET_PORT_NUM(gpio) * 0x10))
 
@@ -77,74 +77,74 @@ struct gpio_tl5x_t {
 
 #define areg_gpio_pc_ie 0xa4
 
-struct gpio_tl5x_pin_irq_config {
+struct gpio_tl523x_pin_irq_config {
 	gpio_port_value_t pin_last_value;
 	gpio_port_value_t irq_en_rising;
 	gpio_port_value_t irq_en_falling;
 	gpio_port_value_t irq_en_both;
 };
 
-struct gpio_tl5x_config {
+struct gpio_tl523x_config {
 	struct gpio_driver_config common;
 	uint32_t gpio_base;
 	uint32_t irq_num;
 	uint8_t irq_priority;
-	struct gpio_tl5x_pin_irq_config *pin_irq_state;
+	struct gpio_tl523x_pin_irq_config *pin_irq_state;
 	void (*pirq_connect)(void);
 };
 
-struct gpio_tl5x_data {
+struct gpio_tl523x_data {
 	struct gpio_driver_data common;
 	sys_slist_t callbacks;
 };
 
-static inline void gpio_tl5x_irq_en_set(const struct device *dev, gpio_pin_t pin)
+static inline void gpio_tl523x_irq_en_set(const struct device *dev, gpio_pin_t pin)
 {
 	uint8_t irq = GET_IRQ_NUM(dev);
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 	uint8_t irq_idx = irq - IRQ_GPIO0;
 
 	BM_SET(REG_GPIO_IRQ_EN(gpio, irq_idx), BIT(pin));
 }
 
-static inline void gpio_tl5x_irq_en_clr(const struct device *dev, gpio_pin_t pin)
+static inline void gpio_tl523x_irq_en_clr(const struct device *dev, gpio_pin_t pin)
 {
 	uint8_t irq = GET_IRQ_NUM(dev);
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 	uint8_t irq_idx = irq - IRQ_GPIO0;
 
 	BM_CLR(REG_GPIO_IRQ_EN(gpio, irq_idx), BIT(pin));
 }
-static inline uint8_t gpio_tl5x_irq_en_get(const struct device *dev)
+static inline uint8_t gpio_tl523x_irq_en_get(const struct device *dev)
 {
 	uint8_t irq = GET_IRQ_NUM(dev);
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 	uint8_t irq_idx = irq - IRQ_GPIO0;
 
 	return REG_GPIO_IRQ_EN(gpio, irq_idx);
 }
 
 /* Clear IRQ Status bit */
-static inline void gpio_tl5x_irq_status_clr(const struct device *dev)
+static inline void gpio_tl523x_irq_status_clr(const struct device *dev)
 {
 	uint8_t irq = GET_IRQ_NUM(dev);
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 	uint8_t irq_idx = irq - IRQ_GPIO0;
 	gpio_irq_e status = BIT(irq_idx);
 
 	REG_GPIO_IRQ_STATUS(gpio) = status;
 }
 
-static void gpio_tl5x_irq_set(const struct device *dev, gpio_pin_t pin, uint8_t trigger_type)
+static void gpio_tl523x_irq_set(const struct device *dev, gpio_pin_t pin, uint8_t trigger_type)
 {
 	uint8_t irq_lvl = 0;
 	uint8_t irq_mask = 0;
 	uint8_t irq_num = GET_IRQ_NUM(dev);
 	uint8_t irq_priority = GET_IRQ_PRIORITY(dev);
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 	uint8_t irq_idx = irq_num - IRQ_GPIO0;
 
-	gpio_tl5x_irq_status_clr(dev);
+	gpio_tl523x_irq_status_clr(dev);
 
 	irq_lvl = BIT(irq_idx);
 	irq_mask = BIT(irq_idx);
@@ -167,13 +167,13 @@ static void gpio_tl5x_irq_set(const struct device *dev, gpio_pin_t pin, uint8_t 
 
 	BM_SET(REG_GPIO_IRQ_PAD_MASK(gpio), irq_mask);
 
-	gpio_tl5x_irq_en_set(dev, pin);
+	gpio_tl523x_irq_en_set(dev, pin);
 
 	riscv_plic_set_priority(GET_LV2_IRQ_NUM(irq_num), irq_priority);
 	riscv_plic_irq_enable(GET_LV2_IRQ_NUM(irq_num));
 }
 
-static void gpio_tl5x_up_down_res_set(volatile struct gpio_tl5x_t *gpio, gpio_pin_t pin,
+static void gpio_tl523x_up_down_res_set(volatile struct gpio_tl523x_t *gpio, gpio_pin_t pin,
 				      uint8_t up_down_res)
 {
 	uint8_t val;
@@ -209,19 +209,19 @@ static void gpio_tl5x_up_down_res_set(volatile struct gpio_tl5x_t *gpio, gpio_pi
 	analog_write_reg8(analog_reg, (analog_read_reg8(analog_reg) & mask) | val);
 }
 
-static void gpio_tl5x_config_up_down_res(volatile struct gpio_tl5x_t *gpio, gpio_pin_t pin,
+static void gpio_tl523x_config_up_down_res(volatile struct gpio_tl523x_t *gpio, gpio_pin_t pin,
 					 gpio_flags_t flags)
 {
 	if ((flags & GPIO_PULL_UP) != 0) {
-		gpio_tl5x_up_down_res_set(gpio, pin, GPIO_PIN_PULLUP_20K);
+		gpio_tl523x_up_down_res_set(gpio, pin, GPIO_PIN_PULLUP_20K);
 	} else if ((flags & GPIO_PULL_DOWN) != 0) {
-		gpio_tl5x_up_down_res_set(gpio, pin, GPIO_PIN_PULLDOWN_100K);
+		gpio_tl523x_up_down_res_set(gpio, pin, GPIO_PIN_PULLDOWN_100K);
 	} else {
-		gpio_tl5x_up_down_res_set(gpio, pin, GPIO_PIN_UP_DOWN_FLOAT);
+		gpio_tl523x_up_down_res_set(gpio, pin, GPIO_PIN_UP_DOWN_FLOAT);
 	}
 }
 
-static void gpio_tl5x_config_in_out(volatile struct gpio_tl5x_t *gpio, gpio_pin_t pin,
+static void gpio_tl523x_config_in_out(volatile struct gpio_tl523x_t *gpio, gpio_pin_t pin,
 				    gpio_flags_t flags)
 {
 	uint8_t ie_addr = 0;
@@ -243,18 +243,18 @@ static void gpio_tl5x_config_in_out(volatile struct gpio_tl5x_t *gpio, gpio_pin_
 	}
 }
 
-static int gpio_tl5x_init(const struct device *dev)
+static int gpio_tl523x_init(const struct device *dev)
 {
-	const struct gpio_tl5x_config *cfg = dev->config;
+	const struct gpio_tl523x_config *cfg = dev->config;
 
 	cfg->pirq_connect();
 
 	return 0;
 }
 
-static int gpio_tl5x_pin_configure(const struct device *dev, gpio_pin_t pin, gpio_flags_t flags)
+static int gpio_tl523x_pin_configure(const struct device *dev, gpio_pin_t pin, gpio_flags_t flags)
 {
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 
 	if (pin > PIN_NUM_MAX) {
 		return -ENOTSUP;
@@ -280,26 +280,26 @@ static int gpio_tl5x_pin_configure(const struct device *dev, gpio_pin_t pin, gpi
 
 	WRITE_BIT(gpio->func, pin, 1);
 
-	gpio_tl5x_config_up_down_res(gpio, pin, flags);
+	gpio_tl523x_config_up_down_res(gpio, pin, flags);
 
-	gpio_tl5x_config_in_out(gpio, pin, flags);
+	gpio_tl523x_config_in_out(gpio, pin, flags);
 
 	return 0;
 }
 
-static int gpio_tl5x_port_get_raw(const struct device *dev, gpio_port_value_t *value)
+static int gpio_tl523x_port_get_raw(const struct device *dev, gpio_port_value_t *value)
 {
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 
 	*value = gpio->input;
 
 	return 0;
 }
 
-static int gpio_tl5x_port_set_masked_raw(const struct device *dev, gpio_port_pins_t mask,
+static int gpio_tl523x_port_set_masked_raw(const struct device *dev, gpio_port_pins_t mask,
 					 gpio_port_value_t value)
 {
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 
 	gpio->out_clear = mask;
 	gpio->out_set = (value & mask);
@@ -307,27 +307,27 @@ static int gpio_tl5x_port_set_masked_raw(const struct device *dev, gpio_port_pin
 	return 0;
 }
 
-static int gpio_tl5x_port_set_bits_raw(const struct device *dev, gpio_port_pins_t mask)
+static int gpio_tl523x_port_set_bits_raw(const struct device *dev, gpio_port_pins_t mask)
 {
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 
 	gpio->out_set = mask;
 
 	return 0;
 }
 
-static int gpio_tl5x_port_clear_bits_raw(const struct device *dev, gpio_port_pins_t mask)
+static int gpio_tl523x_port_clear_bits_raw(const struct device *dev, gpio_port_pins_t mask)
 {
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 
 	gpio->out_clear = mask;
 
 	return 0;
 }
 
-static int gpio_tl5x_port_toggle_bits(const struct device *dev, gpio_port_pins_t mask)
+static int gpio_tl523x_port_toggle_bits(const struct device *dev, gpio_port_pins_t mask)
 {
-	volatile struct gpio_tl5x_t *gpio = GET_GPIO(dev);
+	volatile struct gpio_tl523x_t *gpio = GET_GPIO(dev);
 	uint8_t bits = (mask & 0xff);
 
 	gpio->toggle = bits;
@@ -335,10 +335,10 @@ static int gpio_tl5x_port_toggle_bits(const struct device *dev, gpio_port_pins_t
 	return 0;
 }
 
-static void gpio_tl5x_irq_handler(const struct device *dev)
+static void gpio_tl523x_irq_handler(const struct device *dev)
 {
-	struct gpio_tl5x_data *data = dev->data;
-	const struct gpio_tl5x_config *cfg = dev->config;
+	struct gpio_tl523x_data *data = dev->data;
+	const struct gpio_tl523x_config *cfg = dev->config;
 	uint8_t irq = GET_IRQ_NUM(dev);
 
 	gpio_port_value_t current_pins = GET_GPIO(dev)->input;
@@ -355,20 +355,20 @@ static void gpio_tl5x_irq_handler(const struct device *dev)
 	cfg->pin_irq_state->pin_last_value = current_pins;
 	GET_GPIO(dev)->polarity ^= (changed_pins0 | changed_pins1);
 
-	gpio_tl5x_irq_status_clr(dev);
+	gpio_tl523x_irq_status_clr(dev);
 	gpio_fire_callbacks(&data->callbacks, dev, fired_irqs);
 }
 
-static int gpio_tl5x_pin_interrupt_configure(const struct device *dev, gpio_pin_t pin,
+static int gpio_tl523x_pin_interrupt_configure(const struct device *dev, gpio_pin_t pin,
 					     enum gpio_int_mode mode, enum gpio_int_trig trig)
 {
-	const struct gpio_tl5x_config *cfg = dev->config;
+	const struct gpio_tl523x_config *cfg = dev->config;
 	int ret_status = 0;
 	bool current_pin_value = ((GET_GPIO(dev)->input) >> pin) & 0x0001;
 
 	switch (mode) {
 	case GPIO_INT_MODE_DISABLED:
-		gpio_tl5x_irq_en_clr(dev, pin);
+		gpio_tl523x_irq_en_clr(dev, pin);
 		BM_CLR(cfg->pin_irq_state->irq_en_rising, BIT(pin));
 		BM_CLR(cfg->pin_irq_state->irq_en_falling, BIT(pin));
 		BM_CLR(cfg->pin_irq_state->irq_en_both, BIT(pin));
@@ -402,9 +402,9 @@ static int gpio_tl5x_pin_interrupt_configure(const struct device *dev, gpio_pin_
 		}
 
 		if (current_pin_value) {
-			gpio_tl5x_irq_set(dev, pin, INTR_FALLING_EDGE);
+			gpio_tl523x_irq_set(dev, pin, INTR_FALLING_EDGE);
 		} else {
-			gpio_tl5x_irq_set(dev, pin, INTR_RISING_EDGE);
+			gpio_tl523x_irq_set(dev, pin, INTR_RISING_EDGE);
 		}
 		break;
 
@@ -417,46 +417,46 @@ static int gpio_tl5x_pin_interrupt_configure(const struct device *dev, gpio_pin_
 	return ret_status;
 }
 
-static int gpio_tl5x_manage_callback(const struct device *dev, struct gpio_callback *callback,
+static int gpio_tl523x_manage_callback(const struct device *dev, struct gpio_callback *callback,
 				     bool set)
 {
-	struct gpio_tl5x_data *data = dev->data;
+	struct gpio_tl523x_data *data = dev->data;
 
 	return gpio_manage_callback(&data->callbacks, callback, set);
 }
 
-static const struct gpio_driver_api gpio_tl5x_driver_api = {
-	.pin_configure = gpio_tl5x_pin_configure,
-	.port_get_raw = gpio_tl5x_port_get_raw,
-	.port_set_masked_raw = gpio_tl5x_port_set_masked_raw,
-	.port_set_bits_raw = gpio_tl5x_port_set_bits_raw,
-	.port_clear_bits_raw = gpio_tl5x_port_clear_bits_raw,
-	.port_toggle_bits = gpio_tl5x_port_toggle_bits,
-	.pin_interrupt_configure = gpio_tl5x_pin_interrupt_configure,
-	.manage_callback = gpio_tl5x_manage_callback};
+static const struct gpio_driver_api gpio_tl523x_driver_api = {
+	.pin_configure = gpio_tl523x_pin_configure,
+	.port_get_raw = gpio_tl523x_port_get_raw,
+	.port_set_masked_raw = gpio_tl523x_port_set_masked_raw,
+	.port_set_bits_raw = gpio_tl523x_port_set_bits_raw,
+	.port_clear_bits_raw = gpio_tl523x_port_clear_bits_raw,
+	.port_toggle_bits = gpio_tl523x_port_toggle_bits,
+	.pin_interrupt_configure = gpio_tl523x_pin_interrupt_configure,
+	.manage_callback = gpio_tl523x_manage_callback};
 
 #define IS_INST_IRQ_EN(inst) (DT_NUM_IRQS(DT_DRV_INST(inst)) >= 1)
 
-#define GPIO_TL5X_IRQ_CONNECT(n)                                                                   \
-	static void gpio_tl5x_irq_connect_##n(void)                                                \
+#define GPIO_TL523X_IRQ_CONNECT(n)                                                                   \
+	static void gpio_tl523x_irq_connect_##n(void)                                                \
 	{                                                                                          \
-		IRQ_CONNECT(DT_INST_IRQN(n), DT_INST_IRQ(n, priority), gpio_tl5x_irq_handler,      \
+		IRQ_CONNECT(DT_INST_IRQN(n), DT_INST_IRQ(n, priority), gpio_tl523x_irq_handler,      \
 			    DEVICE_DT_INST_GET(n), 0);                                             \
 		irq_enable(DT_INST_IRQN(n));                                                       \
 	}
 
-#define GPIO_TL5X_INIT(n)                                                                          \
-	static struct gpio_tl5x_pin_irq_config gpio_tl5x_pin_irq_state_##n;                        \
-	GPIO_TL5X_IRQ_CONNECT(n)                                                                   \
-	static const struct gpio_tl5x_config gpio_tl5x_config_##n = {                              \
+#define GPIO_TL523X_INIT(n)                                                                          \
+	static struct gpio_tl523x_pin_irq_config gpio_tl523x_pin_irq_state_##n;                        \
+	GPIO_TL523X_IRQ_CONNECT(n)                                                                   \
+	static const struct gpio_tl523x_config gpio_tl523x_config_##n = {                              \
 		.common = {.port_pin_mask = GPIO_PORT_PIN_MASK_FROM_DT_INST(n)},                   \
 		.gpio_base = DT_INST_REG_ADDR(n),                                                  \
 		.irq_num = DT_INST_IRQN(n),                                                        \
 		.irq_priority = DT_INST_IRQ(n, priority),                                          \
-		.pin_irq_state = &gpio_tl5x_pin_irq_state_##n,                                     \
-		.pirq_connect = gpio_tl5x_irq_connect_##n};                                        \
-	static struct gpio_tl5x_data gpio_tl5x_data_##n;                                           \
-	DEVICE_DT_INST_DEFINE(n, gpio_tl5x_init, NULL, &gpio_tl5x_data_##n, &gpio_tl5x_config_##n, \
-			      PRE_KERNEL_1, CONFIG_GPIO_INIT_PRIORITY, &gpio_tl5x_driver_api);
+		.pin_irq_state = &gpio_tl523x_pin_irq_state_##n,                                     \
+		.pirq_connect = gpio_tl523x_irq_connect_##n};                                        \
+	static struct gpio_tl523x_data gpio_tl523x_data_##n;                                           \
+	DEVICE_DT_INST_DEFINE(n, gpio_tl523x_init, NULL, &gpio_tl523x_data_##n, &gpio_tl523x_config_##n, \
+			      PRE_KERNEL_1, CONFIG_GPIO_INIT_PRIORITY, &gpio_tl523x_driver_api);
 
-DT_INST_FOREACH_STATUS_OKAY(GPIO_TL5X_INIT)
+DT_INST_FOREACH_STATUS_OKAY(GPIO_TL523X_INIT)

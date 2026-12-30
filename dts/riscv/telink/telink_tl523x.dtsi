@@ -21,7 +21,7 @@
 		cpu0: cpu@0 {
 			reg = <0>;
 			clock-frequency = <48000000>;
-			compatible ="telink,tl5x", "riscv";
+			compatible ="telink,tl523x", "riscv";
 			riscv,isa = "rv32imac_zicsr_zifencei";
 			hlic: interrupt-controller {
 				compatible = "riscv,cpu-intc";
@@ -83,7 +83,7 @@
 		};
 
 		gpioa: gpio@800500 {
-			compatible = "telink,tl5x-gpio";
+			compatible = "telink,tl523x-gpio";
 			gpio-controller;
 			interrupt-parent = <&plic0>;
 			interrupts = <34 1>, <35 1>, <36 1>, <37 1>, <38 1>, <39 1>, <40 1>, <41 1>;
@@ -93,7 +93,7 @@
 		};
 
 		gpiob: gpio@800510 {
-			compatible = "telink,tl5x-gpio";
+			compatible = "telink,tl523x-gpio";
 			gpio-controller;
 			interrupt-parent = <&plic0>;
 			interrupts = <34 1>, <35 1>, <36 1>, <37 1>, <38 1>, <39 1>, <40 1>, <41 1>;
@@ -103,7 +103,7 @@
 		};
 
 		gpioc: gpio@800520 {
-			compatible = "telink,tl5x-gpio";
+			compatible = "telink,tl523x-gpio";
 			gpio-controller;
 			interrupt-parent = <&plic0>;
 			interrupts = <34 1>, <35 1>, <36 1>, <37 1>, <38 1>, <39 1>, <40 1>, <41 1>;
@@ -113,7 +113,7 @@
 		};
 
 		gpiod: gpio@800530 {
-			compatible = "telink,tl5x-gpio";
+			compatible = "telink,tl523x-gpio";
 			gpio-controller;
 			interrupt-parent = <&plic0>;
 			interrupts = <34 1>, <35 1>, <36 1>, <37 1>, <38 1>, <39 1>, <40 1>, <41 1>;
@@ -123,7 +123,7 @@
 		};
 
 		gpioe: gpio@800540 {
-			compatible = "telink,tl5x-gpio";
+			compatible = "telink,tl523x-gpio";
 			gpio-controller;
 			interrupt-parent = <&plic0>;
 			interrupts = <34 1>, <35 1>, <36 1>, <37 1>, <38 1>, <39 1>, <40 1>, <41 1>;
@@ -145,7 +145,7 @@
 		};
 
 		uart0: serial@800090 {
-			compatible = "telink,tl5x-uart";
+			compatible = "telink,tl523x-uart";
 			reg = <0x800090 0x10>;
 			interrupts = <7 1>;
 			interrupt-parent = <&plic0>;
@@ -153,7 +153,7 @@
 		};
 
 		uart1: serial@8000c0 {
-			compatible = "telink,tl5x-uart";
+			compatible = "telink,tl523x-uart";
 			reg = <0x8000c0 0x10>;
 			interrupts = <17 1>;
 			interrupt-parent = <&plic0>;
@@ -174,7 +174,7 @@
 		};
 
 		trng0: trng@80103000 {
-			compatible = "telink,tl5x-trng";
+			compatible = "telink,tl523x-trng";
 			reg = <0x80103000 0x20>;
 			status = "disabled";
 		};
@@ -209,7 +209,7 @@
 		};
 
 		pinctrl: pinctrl@800500 {
-			compatible = "telink,tl5x-pinctrl";
+			compatible = "telink,tl523x-pinctrl";
 			reg = <0x800560 0x30
 				   0x800506 0x50
 				   0x000017 0x08>;

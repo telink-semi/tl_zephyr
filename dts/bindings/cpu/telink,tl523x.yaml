@@ -3,6 +3,6 @@
 
 description: Telink RISC-V CPU
 
-compatible: "telink,tl5x"
+compatible: "telink,tl523x"
 
 include: riscv,cpus.yaml

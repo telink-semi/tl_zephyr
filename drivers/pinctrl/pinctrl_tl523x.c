@@ -9,7 +9,7 @@
 #include <zephyr/drivers/pinctrl.h>
 #include <zephyr/dt-bindings/pinctrl/tl523x-pinctrl.h>
 
-#define DT_DRV_COMPAT telink_tl5x_pinctrl
+#define DT_DRV_COMPAT telink_tl523x_pinctrl
 
 /**
  *      GPIO Function Enable Register
@@ -42,46 +42,46 @@
 	((uint8_t)(DT_INST_REG_ADDR_BY_NAME(0, pull_up_en) + ((pin >> 8) * 2) +                    \
 		   ((pin & 0xf0) ? 1 : 0)))
 
-static int pinctrl_tl5x_init(void)
+static int pinctrl_tl523x_init(void)
 {
 	return 0;
 }
 
-SYS_INIT(pinctrl_tl5x_init, PRE_KERNEL_1, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT);
+SYS_INIT(pinctrl_tl523x_init, PRE_KERNEL_1, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT);
 
-static inline void pinctrl_tl5x_gpio_function_disable(uint32_t pin)
+static inline void pinctrl_tl523x_gpio_function_disable(uint32_t pin)
 {
 	uint8_t bit = pin & 0xff;
 
 	pinctrl_reg_gpio_func(pin) &= ~bit;
 }
 
-static inline int pinctrl_tl5x_get_offset(uint32_t pin, uint8_t *offset)
+static inline int pinctrl_tl523x_get_offset(uint32_t pin, uint8_t *offset)
 {
-	switch (TL5X_PINMUX_GET_PIN_ID(pin)) {
-	case TL5X_PIN_0:
-		*offset = TL5X_PIN_0_PULL_UP_EN_POS;
+	switch (TL523X_PINMUX_GET_PIN_ID(pin)) {
+	case TL523X_PIN_0:
+		*offset = TL523X_PIN_0_PULL_UP_EN_POS;
 		break;
-	case TL5X_PIN_1:
-		*offset = TL5X_PIN_1_PULL_UP_EN_POS;
+	case TL523X_PIN_1:
+		*offset = TL523X_PIN_1_PULL_UP_EN_POS;
 		break;
-	case TL5X_PIN_2:
-		*offset = TL5X_PIN_2_PULL_UP_EN_POS;
+	case TL523X_PIN_2:
+		*offset = TL523X_PIN_2_PULL_UP_EN_POS;
 		break;
-	case TL5X_PIN_3:
-		*offset = TL5X_PIN_3_PULL_UP_EN_POS;
+	case TL523X_PIN_3:
+		*offset = TL523X_PIN_3_PULL_UP_EN_POS;
 		break;
-	case TL5X_PIN_4:
-		*offset = TL5X_PIN_4_PULL_UP_EN_POS;
+	case TL523X_PIN_4:
+		*offset = TL523X_PIN_4_PULL_UP_EN_POS;
 		break;
-	case TL5X_PIN_5:
-		*offset = TL5X_PIN_5_PULL_UP_EN_POS;
+	case TL523X_PIN_5:
+		*offset = TL523X_PIN_5_PULL_UP_EN_POS;
 		break;
-	case TL5X_PIN_6:
-		*offset = TL5X_PIN_6_PULL_UP_EN_POS;
+	case TL523X_PIN_6:
+		*offset = TL523X_PIN_6_PULL_UP_EN_POS;
 		break;
-	case TL5X_PIN_7:
-		*offset = TL5X_PIN_7_PULL_UP_EN_POS;
+	case TL523X_PIN_7:
+		*offset = TL523X_PIN_7_PULL_UP_EN_POS;
 		break;
 	default:
 		return -EINVAL;
@@ -95,14 +95,14 @@ static int pinctrl_configure_pin(const pinctrl_soc_pin_t *pinctrl)
 	int status;
 	uint8_t mask;
 	uint8_t offset = 0;
-	uint8_t pull = TL5X_PINMUX_GET_PULL(*pinctrl);
-	uint8_t func = TL5X_PINMUX_GET_FUNC(*pinctrl);
-	uint32_t pin = TL5X_PINMUX_GET_PIN(*pinctrl);
+	uint8_t pull = TL523X_PINMUX_GET_PULL(*pinctrl);
+	uint8_t func = TL523X_PINMUX_GET_FUNC(*pinctrl);
+	uint32_t pin = TL523X_PINMUX_GET_PIN(*pinctrl);
 	uint8_t pull_up_en_addr = pinctrl_reg_pull_up_en(pin);
 
 	gpio_input_en(pin);
 
-	status = pinctrl_tl5x_get_offset(pin, &offset);
+	status = pinctrl_tl523x_get_offset(pin, &offset);
 	if (status != 0) {
 		return status;
 	}
@@ -111,7 +111,7 @@ static int pinctrl_configure_pin(const pinctrl_soc_pin_t *pinctrl)
 
 	reg_gpio_func_mux(pin) = func;
 
-	pinctrl_tl5x_gpio_function_disable(pin);
+	pinctrl_tl523x_gpio_function_disable(pin);
 
 	pull = pull << offset;
 	analog_write_reg8(pull_up_en_addr, (analog_read_reg8(pull_up_en_addr) & mask) | pull);

@@ -42,7 +42,7 @@ config SOC_RISCV_TELINK_TL721X
 
 config SOC_RISCV_TELINK_TL523X
 	bool "Telink TL523 SoC implementation"
-	select SOC_SERIES_RISCV_TELINK_TL5X
+	select SOC_SERIES_RISCV_TELINK_TL523X
 	help
 	  Telink TL523X
 

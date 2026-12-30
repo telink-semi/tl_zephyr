@@ -1,9 +1,9 @@
 # Copyright (c) 2024, Telink Semiconductor
 # SPDX-License-Identifier: Apache-2.0
 
-description: Telink TL5x GPIO node
+description: Telink TL523X GPIO node
 
-compatible: "telink,tl5x-gpio"
+compatible: "telink,tl523x-gpio"
 
 include: [gpio-controller.yaml, base.yaml]
 

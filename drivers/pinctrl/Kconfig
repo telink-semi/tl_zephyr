@@ -35,7 +35,7 @@ config PINCTRL_DYNAMIC
 
 source "drivers/pinctrl/Kconfig.b9x"
 source "drivers/pinctrl/Kconfig.tl323x"
-source "drivers/pinctrl/Kconfig.tl5x"
+source "drivers/pinctrl/Kconfig.tl523x"
 source "drivers/pinctrl/Kconfig.tl521x"
 source "drivers/pinctrl/Kconfig.tlx"
 source "drivers/pinctrl/Kconfig.tl721x"
