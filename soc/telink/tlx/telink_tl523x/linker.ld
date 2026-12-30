@@ -5,7 +5,7 @@
  */
 
 /**
- * @brief Linker script for the Telink TL5X SoCs
+ * @brief Linker script for the Telink TL523X SoCs
  */
 
 #include <zephyr/devicetree.h>

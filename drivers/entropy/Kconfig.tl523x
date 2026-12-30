@@ -3,10 +3,10 @@
 
 # Telink TLx-series GPIO configuration options
 
-config ENTROPY_TELINK_TL5X_TRNG
-	bool "Telink TL5x Entropy driver"
+config ENTROPY_TELINK_TL523X_TRNG
+	bool "Telink TL523X Entropy driver"
 	default y
-	depends on DT_HAS_TELINK_TL5X_TRNG_ENABLED
+	depends on DT_HAS_TELINK_TL523X_TRNG_ENABLED
 	select ENTROPY_HAS_DRIVER
 	help
-	  Enable the TL5x Entropy driver.
+	  Enable the TL523X Entropy driver.

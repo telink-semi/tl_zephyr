@@ -23,7 +23,13 @@
 	defined(CONFIG_SOC_RISCV_TELINK_TL521X)
 /* efuse.h uses drv_api_status_e; TL321X does not pull the definition in. */
 #include "error_handler/error_handler.h"
+#if defined(CONFIG_SOC_RISCV_TELINK_TL521X)
+/* The TL521X driver package provides the functions but omits efuse.h. */
+drv_api_status_e efuse_get_chip_id(unsigned char *chip_id_buff);
+drv_api_status_e efuse_get_ieee_addr(unsigned char *buf);
+#else
 #include "efuse.h"
+#endif
 #endif
 
 int soc_telink_unique_id_get(uint8_t *out, size_t out_len)

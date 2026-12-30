@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include "telink_tl5x_regions.ld"
+#include "telink_tl523x_regions.ld"
 
 /* ram_code section is defined in ramcode.ld */
 SECTION_DATA_PROLOGUE(ram_code_reserved, (NOLOAD),)

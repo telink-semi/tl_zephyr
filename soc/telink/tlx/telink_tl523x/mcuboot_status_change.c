@@ -18,7 +18,7 @@
 #include "bootutil/mcuboot_status.h"
 #include <zephyr/drivers/flash.h>
 #include <zephyr/device.h>
-#include <ext_driver/ext_pm.h>
+#include <ext_pm.h>
 
 #define ZIGBEE_PARTITION        slot0_zb_partition
 #define ZIGBEE_PARTITION_DEVICE FIXED_PARTITION_DEVICE(ZIGBEE_PARTITION)

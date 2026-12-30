@@ -11,11 +11,11 @@
 #include <zephyr/drivers/pinctrl.h>
 #include <zephyr/irq.h>
 
-#define DT_DRV_COMPAT telink_tl5x_uart
+#define DT_DRV_COMPAT telink_tl523x_uart
 
 /* Get UART instance */
 #define GET_UART(dev)                                                                              \
-	((volatile struct uart_tl5x_t *)((const struct uart_tl5x_config *)dev->config)->uart_addr)
+	((volatile struct uart_tl523x_t *)((const struct uart_tl523x_config *)dev->config)->uart_addr)
 
 /* UART TX buffer count max value */
 #define UART_TX_BUF_CNT ((uint8_t)8u)
@@ -33,8 +33,8 @@
 #define UART_STOP_BIT_1P5 BIT(4)
 #define UART_STOP_BIT_2   BIT(5)
 
-/* tl5x UART registers structure */
-struct __packed uart_tl5x_t {
+/* tl523x UART registers structure */
+struct __packed uart_tl523x_t {
 	uint8_t data_buf[UART_DATA_SIZE];
 	uint16_t clk_div;
 	uint8_t ctrl0;
@@ -49,8 +49,8 @@ struct __packed uart_tl5x_t {
 	uint8_t state;
 };
 
-/* tl5x UART data structure */
-struct uart_tl5x_data {
+/* tl523x UART data structure */
+struct uart_tl523x_data {
 	uint8_t tx_byte_index;
 	uint8_t rx_byte_index;
 	struct uart_config cfg;
@@ -60,8 +60,8 @@ struct uart_tl5x_data {
 #endif
 };
 
-/* tl5x UART config structure */
-struct uart_tl5x_config {
+/* tl523x UART config structure */
+struct uart_tl523x_config {
 	const struct pinctrl_dev_config *pcfg;
 	uint32_t uart_addr;
 	uint32_t baud_rate;
@@ -81,17 +81,17 @@ enum {
 	FLD_UART_TX_BUF_CNT_OFFSET = 4,
 };
 
-static inline uint8_t uart_tl5x_get_tx_bufcnt(volatile struct uart_tl5x_t *uart)
+static inline uint8_t uart_tl523x_get_tx_bufcnt(volatile struct uart_tl523x_t *uart)
 {
 	return (uart->buf_cnt & FLD_UART_TX_BUF_CNT) >> FLD_UART_TX_BUF_CNT_OFFSET;
 }
 
-static inline uint8_t uart_tl5x_get_rx_bufcnt(volatile struct uart_tl5x_t *uart)
+static inline uint8_t uart_tl523x_get_rx_bufcnt(volatile struct uart_tl523x_t *uart)
 {
 	return (uart->buf_cnt & FLD_UART_RX_BUF_CNT) >> FLD_UART_RX_BUF_CNT_OFFSET;
 }
 
-static uint8_t uart_tl5x_is_prime(uint32_t n)
+static uint8_t uart_tl523x_is_prime(uint32_t n)
 {
 	uint32_t i = 5;
 
@@ -110,7 +110,7 @@ static uint8_t uart_tl5x_is_prime(uint32_t n)
 	return 1;
 }
 
-static void uart_tl5x_cal_div_and_bwpc(uint32_t baudrate, uint32_t pclk, uint16_t *divider,
+static void uart_tl523x_cal_div_and_bwpc(uint32_t baudrate, uint32_t pclk, uint16_t *divider,
 				       uint8_t *bwpc)
 {
 	uint8_t i = 0, j = 0;
@@ -122,11 +122,11 @@ static void uart_tl5x_cal_div_and_bwpc(uint32_t baudrate, uint32_t pclk, uint16_
 	primeInt = pclk / baudrate;
 	primeDec = 10 * pclk / baudrate - 10 * primeInt;
 
-	if (uart_tl5x_is_prime(primeInt)) {
+	if (uart_tl523x_is_prime(primeInt)) {
 		primeInt += 1;
 	} else if (primeDec > 5) {
 		primeInt += 1;
-		if (uart_tl5x_is_prime(primeInt)) {
+		if (uart_tl523x_is_prime(primeInt)) {
 			primeInt -= 1;
 		}
 	}
@@ -168,7 +168,7 @@ static void uart_tl5x_cal_div_and_bwpc(uint32_t baudrate, uint32_t pclk, uint16_
 	}
 }
 
-static void uart_tl5x_init(volatile struct uart_tl5x_t *uart, uint16_t divider, uint8_t bwpc,
+static void uart_tl523x_init(volatile struct uart_tl523x_t *uart, uint16_t divider, uint8_t bwpc,
 			   uint8_t parity, uint8_t stop_bit)
 {
 	uart->ctrl0 = ((uart->ctrl0 & (~FLD_UART_BPWC)) | bwpc);
@@ -192,12 +192,12 @@ static void uart_tl5x_init(volatile struct uart_tl5x_t *uart, uint16_t divider, 
 	uart->ctrl1 |= stop_bit;
 }
 
-static void uart_tl5x_irq_handler(const struct device *dev)
+static void uart_tl523x_irq_handler(const struct device *dev)
 {
 #ifndef CONFIG_UART_INTERRUPT_DRIVEN
 	ARG_UNUSED(dev);
 #else
-	struct uart_tl5x_data *data = dev->data;
+	struct uart_tl523x_data *data = dev->data;
 
 	if (data->callback != NULL) {
 		data->callback(dev, data->cb_data);
@@ -206,15 +206,15 @@ static void uart_tl5x_irq_handler(const struct device *dev)
 }
 
 #ifdef CONFIG_UART_USE_RUNTIME_CONFIGURE
-static int uart_tl5x_configure(const struct device *dev, const struct uart_config *cfg)
+static int uart_tl523x_configure(const struct device *dev, const struct uart_config *cfg)
 {
-	struct uart_tl5x_data *data = dev->data;
+	struct uart_tl523x_data *data = dev->data;
 	uint16_t divider;
 	uint8_t bwpc;
 	uint8_t parity;
 	uint8_t stop_bits;
 
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
 	if (cfg->parity == UART_CFG_PARITY_NONE) {
 		parity = UART_PARITY_NONE;
@@ -241,8 +241,8 @@ static int uart_tl5x_configure(const struct device *dev, const struct uart_confi
 		return -ENOTSUP;
 	}
 
-	uart_tl5x_cal_div_and_bwpc(cfg->baudrate, sys_clk.pclk * 1000 * 1000, &divider, &bwpc);
-	uart_tl5x_init(uart, divider, bwpc, parity, stop_bits);
+	uart_tl523x_cal_div_and_bwpc(cfg->baudrate, sys_clk.pclk * 1000 * 1000, &divider, &bwpc);
+	uart_tl523x_init(uart, divider, bwpc, parity, stop_bits);
 
 	if (cfg->flow_ctrl == UART_CFG_FLOW_CTRL_RTS_CTS) {
 		uart->ctrl1 |= FLD_UART_CTRL1_CTS_EN | FLD_UART_CTRL1_CTS_SELECT;
@@ -259,9 +259,9 @@ static int uart_tl5x_configure(const struct device *dev, const struct uart_confi
 	return 0;
 }
 
-static int uart_tl5x_config_get(const struct device *dev, struct uart_config *cfg)
+static int uart_tl523x_config_get(const struct device *dev, struct uart_config *cfg)
 {
-	struct uart_tl5x_data *data = dev->data;
+	struct uart_tl523x_data *data = dev->data;
 
 	*cfg = data->cfg;
 
@@ -269,14 +269,14 @@ static int uart_tl5x_config_get(const struct device *dev, struct uart_config *cf
 }
 #endif
 
-static int uart_tl5x_driver_init(const struct device *dev)
+static int uart_tl523x_driver_init(const struct device *dev)
 {
 	int status = 0;
 	uint16_t divider = 0u;
 	uint8_t bwpc = 0u;
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
-	const struct uart_tl5x_config *cfg = dev->config;
-	struct uart_tl5x_data *data = dev->data;
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
+	const struct uart_tl523x_config *cfg = dev->config;
+	struct uart_tl523x_data *data = dev->data;
 
 	status = pinctrl_apply_state(cfg->pcfg, PINCTRL_STATE_DEFAULT);
 	if (status < 0) {
@@ -287,8 +287,8 @@ static int uart_tl5x_driver_init(const struct device *dev)
 	data->rx_byte_index = 0;
 	data->tx_byte_index = 0;
 
-	uart_tl5x_cal_div_and_bwpc(cfg->baud_rate, sys_clk.pclk * 1000 * 1000, &divider, &bwpc);
-	uart_tl5x_init(uart, divider, bwpc, UART_PARITY_NONE, UART_STOP_BIT_1);
+	uart_tl523x_cal_div_and_bwpc(cfg->baud_rate, sys_clk.pclk * 1000 * 1000, &divider, &bwpc);
+	uart_tl523x_init(uart, divider, bwpc, UART_PARITY_NONE, UART_STOP_BIT_1);
 
 	data->cfg.baudrate = cfg->baud_rate;
 	data->cfg.parity = UART_CFG_PARITY_NONE;
@@ -314,12 +314,12 @@ static int uart_tl5x_driver_init(const struct device *dev)
 	return 0;
 }
 
-static void uart_tl5x_poll_out(const struct device *dev, uint8_t c)
+static void uart_tl523x_poll_out(const struct device *dev, uint8_t c)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
-	struct uart_tl5x_data *data = dev->data;
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
+	struct uart_tl523x_data *data = dev->data;
 
-	while (uart_tl5x_get_tx_bufcnt(uart) >= UART_TX_BUF_CNT) {
+	while (uart_tl523x_get_tx_bufcnt(uart) >= UART_TX_BUF_CNT) {
 	}
 
 	uart->data_buf[data->tx_byte_index] = c;
@@ -329,12 +329,12 @@ static void uart_tl5x_poll_out(const struct device *dev, uint8_t c)
 	}
 }
 
-static int uart_tl5x_poll_in(const struct device *dev, unsigned char *c)
+static int uart_tl523x_poll_in(const struct device *dev, unsigned char *c)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
-	struct uart_tl5x_data *data = dev->data;
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
+	struct uart_tl523x_data *data = dev->data;
 
-	if (uart_tl5x_get_rx_bufcnt(uart) == 0) {
+	if (uart_tl523x_get_rx_bufcnt(uart) == 0) {
 		return -1;
 	}
 
@@ -344,31 +344,31 @@ static int uart_tl5x_poll_in(const struct device *dev, unsigned char *c)
 	return 0;
 }
 
-static int uart_tl5x_err_check(const struct device *dev)
+static int uart_tl523x_err_check(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
 	return ((uart->status0 & FLD_UART_RX_ERR_FLAG) != 0) ? 1 : 0;
 }
 
 #ifdef CONFIG_UART_INTERRUPT_DRIVEN
 
-static int uart_tl5x_fifo_fill(const struct device *dev, const uint8_t *tx_data, int size)
+static int uart_tl523x_fifo_fill(const struct device *dev, const uint8_t *tx_data, int size)
 {
 	int i = 0;
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
-	struct uart_tl5x_data *data = dev->data;
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
+	struct uart_tl523x_data *data = dev->data;
 
 	if (size > UART_DATA_SIZE) {
 		size = UART_DATA_SIZE;
 	}
 
 	for (i = 0; i < size; i++) {
-		if (uart_tl5x_get_rx_bufcnt(uart) != 0) {
+		if (uart_tl523x_get_rx_bufcnt(uart) != 0) {
 			break;
 		}
 
-		while (uart_tl5x_get_tx_bufcnt(uart) >= UART_TX_BUF_CNT) {
+		while (uart_tl523x_get_tx_bufcnt(uart) >= UART_TX_BUF_CNT) {
 		}
 
 		uart->data_buf[data->tx_byte_index] = tx_data[i];
@@ -378,14 +378,14 @@ static int uart_tl5x_fifo_fill(const struct device *dev, const uint8_t *tx_data,
 	return i;
 }
 
-static int uart_tl5x_fifo_read(const struct device *dev, uint8_t *rx_data, const int size)
+static int uart_tl523x_fifo_read(const struct device *dev, uint8_t *rx_data, const int size)
 {
 	int rx_count;
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
-	struct uart_tl5x_data *data = dev->data;
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
+	struct uart_tl523x_data *data = dev->data;
 
 	for (rx_count = 0; rx_count < size; rx_count++) {
-		if (uart_tl5x_get_rx_bufcnt(uart) == 0) {
+		if (uart_tl523x_get_rx_bufcnt(uart) == 0) {
 			break;
 		}
 
@@ -396,9 +396,9 @@ static int uart_tl5x_fifo_read(const struct device *dev, uint8_t *rx_data, const
 	return rx_count;
 }
 
-static void uart_tl5x_irq_tx_enable(const struct device *dev)
+static void uart_tl523x_irq_tx_enable(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
 	uart->ctrl3 =
 		(uart->ctrl3 & (~FLD_UART_TX_IRQ_TRIG_LEV)) | BIT(FLD_UART_TX_IRQ_TRIG_LEV_OFFSET);
@@ -406,33 +406,33 @@ static void uart_tl5x_irq_tx_enable(const struct device *dev)
 	uart->rx_timeout1 |= FLD_UART_MASK_TXDONE_IRQ;
 }
 
-static void uart_tl5x_irq_tx_disable(const struct device *dev)
+static void uart_tl523x_irq_tx_disable(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
 	uart->rx_timeout1 &= ~FLD_UART_MASK_TXDONE_IRQ;
 }
 
-static int uart_tl5x_irq_tx_ready(const struct device *dev)
+static int uart_tl523x_irq_tx_ready(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
-	return ((uart_tl5x_get_tx_bufcnt(uart) < UART_TX_BUF_CNT) &&
+	return ((uart_tl523x_get_tx_bufcnt(uart) < UART_TX_BUF_CNT) &&
 		((uart->rx_timeout1 & FLD_UART_MASK_TXDONE_IRQ) != 0))
 		       ? 1
 		       : 0;
 }
 
-static int uart_tl5x_irq_tx_complete(const struct device *dev)
+static int uart_tl523x_irq_tx_complete(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
-	return (uart_tl5x_get_tx_bufcnt(uart) == 0) ? 1 : 0;
+	return (uart_tl523x_get_tx_bufcnt(uart) == 0) ? 1 : 0;
 }
 
-static void uart_tl5x_irq_rx_enable(const struct device *dev)
+static void uart_tl523x_irq_rx_enable(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
 	uart->ctrl3 =
 		(uart->ctrl3 & (~FLD_UART_RX_IRQ_TRIG_LEV)) | BIT(FLD_UART_RX_IRQ_TRIG_LEV_OFFSET);
@@ -440,52 +440,52 @@ static void uart_tl5x_irq_rx_enable(const struct device *dev)
 	uart->rx_timeout1 |= FLD_UART_MASK_RXDONE_IRQ;
 }
 
-static void uart_tl5x_irq_rx_disable(const struct device *dev)
+static void uart_tl523x_irq_rx_disable(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
 	uart->rx_timeout1 &= ~FLD_UART_MASK_RXDONE_IRQ;
 }
 
-static int uart_tl5x_irq_rx_ready(const struct device *dev)
+static int uart_tl523x_irq_rx_ready(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
-	return (uart_tl5x_get_rx_bufcnt(uart) > 0) ? 1 : 0;
+	return (uart_tl523x_get_rx_bufcnt(uart) > 0) ? 1 : 0;
 }
 
-static void uart_tl5x_irq_err_enable(const struct device *dev)
+static void uart_tl523x_irq_err_enable(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
 	uart->rx_timeout1 |= FLD_UART_MASK_ERR_IRQ;
 }
 
-static void uart_tl5x_irq_err_disable(const struct device *dev)
+static void uart_tl523x_irq_err_disable(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
 	uart->rx_timeout1 &= ~FLD_UART_MASK_ERR_IRQ;
 }
 
-static int uart_tl5x_irq_is_pending(const struct device *dev)
+static int uart_tl523x_irq_is_pending(const struct device *dev)
 {
-	volatile struct uart_tl5x_t *uart = GET_UART(dev);
+	volatile struct uart_tl523x_t *uart = GET_UART(dev);
 
 	return ((uart->status0 & FLD_UART_IRQ_FLAG) != 0) ? 1 : 0;
 }
 
-static int uart_tl5x_irq_update(const struct device *dev)
+static int uart_tl523x_irq_update(const struct device *dev)
 {
 	ARG_UNUSED(dev);
 
 	return 1;
 }
 
-static void uart_tl5x_irq_callback_set(const struct device *dev, uart_irq_callback_user_data_t cb,
+static void uart_tl523x_irq_callback_set(const struct device *dev, uart_irq_callback_user_data_t cb,
 				       void *cb_data)
 {
-	struct uart_tl5x_data *data = dev->data;
+	struct uart_tl523x_data *data = dev->data;
 
 	data->callback = cb;
 	data->cb_data = cb_data;
@@ -493,56 +493,56 @@ static void uart_tl5x_irq_callback_set(const struct device *dev, uart_irq_callba
 
 #endif /* CONFIG_UART_INTERRUPT_DRIVEN */
 
-static const struct uart_driver_api uart_tl5x_driver_api = {
-	.poll_in = uart_tl5x_poll_in,
-	.poll_out = uart_tl5x_poll_out,
-	.err_check = uart_tl5x_err_check,
+static const struct uart_driver_api uart_tl523x_driver_api = {
+	.poll_in = uart_tl523x_poll_in,
+	.poll_out = uart_tl523x_poll_out,
+	.err_check = uart_tl523x_err_check,
 #ifdef CONFIG_UART_USE_RUNTIME_CONFIGURE
-	.configure = uart_tl5x_configure,
-	.config_get = uart_tl5x_config_get,
+	.configure = uart_tl523x_configure,
+	.config_get = uart_tl523x_config_get,
 #endif
 #ifdef CONFIG_UART_INTERRUPT_DRIVEN
-	.fifo_fill = uart_tl5x_fifo_fill,
-	.fifo_read = uart_tl5x_fifo_read,
-	.irq_tx_enable = uart_tl5x_irq_tx_enable,
-	.irq_tx_disable = uart_tl5x_irq_tx_disable,
-	.irq_tx_ready = uart_tl5x_irq_tx_ready,
-	.irq_tx_complete = uart_tl5x_irq_tx_complete,
-	.irq_rx_enable = uart_tl5x_irq_rx_enable,
-	.irq_rx_disable = uart_tl5x_irq_rx_disable,
-	.irq_rx_ready = uart_tl5x_irq_rx_ready,
-	.irq_err_enable = uart_tl5x_irq_err_enable,
-	.irq_err_disable = uart_tl5x_irq_err_disable,
-	.irq_is_pending = uart_tl5x_irq_is_pending,
-	.irq_update = uart_tl5x_irq_update,
-	.irq_callback_set = uart_tl5x_irq_callback_set,
+	.fifo_fill = uart_tl523x_fifo_fill,
+	.fifo_read = uart_tl523x_fifo_read,
+	.irq_tx_enable = uart_tl523x_irq_tx_enable,
+	.irq_tx_disable = uart_tl523x_irq_tx_disable,
+	.irq_tx_ready = uart_tl523x_irq_tx_ready,
+	.irq_tx_complete = uart_tl523x_irq_tx_complete,
+	.irq_rx_enable = uart_tl523x_irq_rx_enable,
+	.irq_rx_disable = uart_tl523x_irq_rx_disable,
+	.irq_rx_ready = uart_tl523x_irq_rx_ready,
+	.irq_err_enable = uart_tl523x_irq_err_enable,
+	.irq_err_disable = uart_tl523x_irq_err_disable,
+	.irq_is_pending = uart_tl523x_irq_is_pending,
+	.irq_update = uart_tl523x_irq_update,
+	.irq_callback_set = uart_tl523x_irq_callback_set,
 #endif
 };
 
-#define UART_TL5X_INIT(n)                                                                          \
+#define UART_TL523X_INIT(n)                                                                          \
                                                                                                    \
-	static void uart_tl5x_irq_connect_##n(void);                                               \
+	static void uart_tl523x_irq_connect_##n(void);                                               \
                                                                                                    \
 	PINCTRL_DT_INST_DEFINE(n);                                                                 \
                                                                                                    \
-	static const struct uart_tl5x_config uart_tl5x_cfg_##n = {                                 \
+	static const struct uart_tl523x_config uart_tl523x_cfg_##n = {                                 \
 		.uart_addr = DT_INST_REG_ADDR(n),                                                  \
 		.baud_rate = DT_INST_PROP(n, current_speed),                                       \
 		.pcfg = PINCTRL_DT_INST_DEV_CONFIG_GET(n),                                         \
-		.pirq_connect = uart_tl5x_irq_connect_##n,                                         \
+		.pirq_connect = uart_tl523x_irq_connect_##n,                                         \
 		.hw_flow_control = DT_INST_PROP(n, hw_flow_control)};                              \
                                                                                                    \
-	static struct uart_tl5x_data uart_tl5x_data_##n;                                           \
+	static struct uart_tl523x_data uart_tl523x_data_##n;                                           \
                                                                                                    \
-	DEVICE_DT_INST_DEFINE(n, uart_tl5x_driver_init, NULL, &uart_tl5x_data_##n,                 \
-			      &uart_tl5x_cfg_##n, PRE_KERNEL_1, CONFIG_SERIAL_INIT_PRIORITY,       \
-			      (void *)&uart_tl5x_driver_api);                                      \
+	DEVICE_DT_INST_DEFINE(n, uart_tl523x_driver_init, NULL, &uart_tl523x_data_##n,                 \
+			      &uart_tl523x_cfg_##n, PRE_KERNEL_1, CONFIG_SERIAL_INIT_PRIORITY,       \
+			      (void *)&uart_tl523x_driver_api);                                      \
                                                                                                    \
-	static void uart_tl5x_irq_connect_##n(void)                                                \
+	static void uart_tl523x_irq_connect_##n(void)                                                \
 	{                                                                                          \
-		IRQ_CONNECT(DT_INST_IRQN(n), DT_INST_IRQ(n, priority), uart_tl5x_irq_handler,      \
+		IRQ_CONNECT(DT_INST_IRQN(n), DT_INST_IRQ(n, priority), uart_tl523x_irq_handler,      \
 			    DEVICE_DT_INST_GET(n), 0);                                             \
 		irq_enable(DT_INST_IRQN(n));                                                       \
 	}
 
-DT_INST_FOREACH_STATUS_OKAY(UART_TL5X_INIT)
+DT_INST_FOREACH_STATUS_OKAY(UART_TL523X_INIT)

@@ -51,63 +51,63 @@
 #define TL523X_FUNC_TCK_I         29
 
 /* IDs for GPIO Ports  */
-#define TL5X_PORT_A 0x00
-#define TL5X_PORT_B 0x01
-#define TL5X_PORT_C 0x02
-#define TL5X_PORT_D 0x03
-#define TL5X_PORT_E 0x04
+#define TL523X_PORT_A 0x00
+#define TL523X_PORT_B 0x01
+#define TL523X_PORT_C 0x02
+#define TL523X_PORT_D 0x03
+#define TL523X_PORT_E 0x04
 
 /* IDs for GPIO Pins */
-#define TL5X_PIN_0 0x01
-#define TL5X_PIN_1 0x02
-#define TL5X_PIN_2 0x04
-#define TL5X_PIN_3 0x08
-#define TL5X_PIN_4 0x10
-#define TL5X_PIN_5 0x20
-#define TL5X_PIN_6 0x40
-#define TL5X_PIN_7 0x80
+#define TL523X_PIN_0 0x01
+#define TL523X_PIN_1 0x02
+#define TL523X_PIN_2 0x04
+#define TL523X_PIN_3 0x08
+#define TL523X_PIN_4 0x10
+#define TL523X_PIN_5 0x20
+#define TL523X_PIN_6 0x40
+#define TL523X_PIN_7 0x80
 
-/* TL5x pinctrl pull-up/down */
-#define TL5X_PULL_NONE 0
+/* TL523X pinctrl pull-up/down */
+#define TL523X_PULL_NONE_RAW 0
 /* #define TLX_PULLUP_1M    1 */
-#define TL5X_PULL_DOWN 2
-#define TL5X_PULL_UP   3
+#define TL523X_PULL_DOWN_RAW 2
+#define TL523X_PULL_UP_RAW   3
 
 /* Pin function positions， TODO */
-#define TL5X_PIN_FUNC_POS 0xFF
+#define TL523X_PIN_FUNC_POS 0xFF
 
 /* Pin pull up positions */
-#define TL5X_PIN_0_PULL_UP_EN_POS 0x00
-#define TL5X_PIN_1_PULL_UP_EN_POS 0x02
-#define TL5X_PIN_2_PULL_UP_EN_POS 0x04
-#define TL5X_PIN_3_PULL_UP_EN_POS 0x06
-#define TL5X_PIN_4_PULL_UP_EN_POS 0x00
-#define TL5X_PIN_5_PULL_UP_EN_POS 0x02
-#define TL5X_PIN_6_PULL_UP_EN_POS 0x04
-#define TL5X_PIN_7_PULL_UP_EN_POS 0x06
+#define TL523X_PIN_0_PULL_UP_EN_POS 0x00
+#define TL523X_PIN_1_PULL_UP_EN_POS 0x02
+#define TL523X_PIN_2_PULL_UP_EN_POS 0x04
+#define TL523X_PIN_3_PULL_UP_EN_POS 0x06
+#define TL523X_PIN_4_PULL_UP_EN_POS 0x00
+#define TL523X_PIN_5_PULL_UP_EN_POS 0x02
+#define TL523X_PIN_6_PULL_UP_EN_POS 0x04
+#define TL523X_PIN_7_PULL_UP_EN_POS 0x06
 
 /* TL523X pin configuration bit field positions and masks， TODO */
-#define TL5X_PULL_POS 24
-#define TL5X_PULL_MSK 0x3
-#define TL5X_FUNC_POS 16
-#define TL5X_FUNC_MSK 0xFF
-#define TL5X_PORT_POS 8
-#define TL5X_PORT_MSK 0xFF
+#define TL523X_PULL_POS 24
+#define TL523X_PULL_MSK 0x3
+#define TL523X_FUNC_POS 16
+#define TL523X_FUNC_MSK 0xFF
+#define TL523X_PORT_POS 8
+#define TL523X_PORT_MSK 0xFF
 
-#define TL5X_PIN_POS    0
-#define TL5X_PIN_MSK    0xFFFF
-#define TL5X_PIN_ID_MSK 0xFF
+#define TL523X_PIN_POS    0
+#define TL523X_PIN_MSK    0xFFFF
+#define TL523X_PIN_ID_MSK 0xFF
 
-#define TL523X_PULL_NONE (TL5X_PULL_NONE << (TL5X_PULL_POS - TL5X_FUNC_POS))
-#define TL523X_PULL_DOWN (TL5X_PULL_DOWN << (TL5X_PULL_POS - TL5X_FUNC_POS))
-#define TL523X_PULL_UP   (TL5X_PULL_UP << (TL5X_PULL_POS - TL5X_FUNC_POS))
+#define TL523X_PULL_NONE (TL523X_PULL_NONE_RAW << (TL523X_PULL_POS - TL523X_FUNC_POS))
+#define TL523X_PULL_DOWN (TL523X_PULL_DOWN_RAW << (TL523X_PULL_POS - TL523X_FUNC_POS))
+#define TL523X_PULL_UP   (TL523X_PULL_UP_RAW << (TL523X_PULL_POS - TL523X_FUNC_POS))
 
 /* Setters and getters， TODO */
-#define TL5X_PINMUX_SET(port, pin, func)                                                           \
-	((func << TL5X_FUNC_POS) | (port << TL5X_PORT_POS) | (pin << TL5X_PIN_POS))
-#define TL5X_PINMUX_GET_PULL(pinmux)   ((pinmux >> TL5X_PULL_POS) & TL5X_PULL_MSK)
-#define TL5X_PINMUX_GET_FUNC(pinmux)   ((pinmux >> TL5X_FUNC_POS) & TL5X_FUNC_MSK)
-#define TL5X_PINMUX_GET_PIN(pinmux)    ((pinmux >> TL5X_PIN_POS) & TL5X_PIN_MSK)
-#define TL5X_PINMUX_GET_PIN_ID(pinmux) ((pinmux >> TL5X_PIN_POS) & TL5X_PIN_ID_MSK)
+#define TL523X_PINMUX_SET(port, pin, func)                                                           \
+	((func << TL523X_FUNC_POS) | (port << TL523X_PORT_POS) | (pin << TL523X_PIN_POS))
+#define TL523X_PINMUX_GET_PULL(pinmux)   ((pinmux >> TL523X_PULL_POS) & TL523X_PULL_MSK)
+#define TL523X_PINMUX_GET_FUNC(pinmux)   ((pinmux >> TL523X_FUNC_POS) & TL523X_FUNC_MSK)
+#define TL523X_PINMUX_GET_PIN(pinmux)    ((pinmux >> TL523X_PIN_POS) & TL523X_PIN_MSK)
+#define TL523X_PINMUX_GET_PIN_ID(pinmux) ((pinmux >> TL523X_PIN_POS) & TL523X_PIN_ID_MSK)
 
 #endif /* ZEPHYR_INCLUDE_DT_BINDINGS_PINCTRL_TL523X_PINCTRL_H_ */

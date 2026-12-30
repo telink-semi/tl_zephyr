@@ -14,13 +14,6 @@ get_filename_component(_telink_board_name "${BOARD_DIR}" NAME)
 string(TOLOWER "${_telink_board_name}" _telink_board_lower)
 string(TOUPPER "${_telink_board_lower}" _telink_soc_upper)
 
-# The shared SOC series directory is named telink_tl5x while its only SOC is
-# telink_tl5238x (TL523X). Map it explicitly so the firmware directory is not
-# assembled as a bogus TL5X_FW path.
-if("${_telink_soc_upper}" STREQUAL "TL5X")
-  set(_telink_soc_upper "TL523X")
-endif()
-
 set(TELINK_SBOOT_DIR "${_telink_soc_upper}_FW")
 set(TELINK_SBOOT_FILE
     "${ZEPHYR_BASE}/${TELINK_SBOOT_DIR}/SBOOT/Secure_Bootloader.bin")

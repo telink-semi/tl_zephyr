@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#define DT_DRV_COMPAT telink_tl5x_trng
+#define DT_DRV_COMPAT telink_tl523x_trng
 
 #include <trng_portable.h>
 #include <zephyr/drivers/entropy.h>
 #include <string.h>
 
 /* API implementation: driver initialization */
-static int entropy_tl5x_trng_init(const struct device *dev)
+static int entropy_tl523x_trng_init(const struct device *dev)
 {
 	ARG_UNUSED(dev);
 
@@ -21,7 +21,7 @@ static int entropy_tl5x_trng_init(const struct device *dev)
 }
 
 /* API implementation: get_entropy */
-static int entropy_tl5x_trng_get_entropy(const struct device *dev, uint8_t *buffer, uint16_t length)
+static int entropy_tl523x_trng_get_entropy(const struct device *dev, uint8_t *buffer, uint16_t length)
 {
 	ARG_UNUSED(dev);
 
@@ -44,21 +44,21 @@ static int entropy_tl5x_trng_get_entropy(const struct device *dev, uint8_t *buff
 }
 
 /* API implementation: get_entropy_isr */
-static int entropy_tl5x_trng_get_entropy_isr(const struct device *dev, uint8_t *buffer,
+static int entropy_tl523x_trng_get_entropy_isr(const struct device *dev, uint8_t *buffer,
 					     uint16_t length, uint32_t flags)
 {
 	ARG_UNUSED(flags);
 
 	/* No specific handling in case of running from ISR, just call standard API */
-	entropy_tl5x_trng_get_entropy(dev, buffer, length);
+	entropy_tl523x_trng_get_entropy(dev, buffer, length);
 
 	return 0;
 }
 
 /* Entropy driver APIs structure */
-static const struct entropy_driver_api entropy_tl5x_trng_api = {
-	.get_entropy = entropy_tl5x_trng_get_entropy,
-	.get_entropy_isr = entropy_tl5x_trng_get_entropy_isr};
+static const struct entropy_driver_api entropy_tl523x_trng_api = {
+	.get_entropy = entropy_tl523x_trng_get_entropy,
+	.get_entropy_isr = entropy_tl523x_trng_get_entropy_isr};
 
-DEVICE_DT_INST_DEFINE(0, entropy_tl5x_trng_init, NULL, NULL, NULL, PRE_KERNEL_1,
-		      CONFIG_ENTROPY_INIT_PRIORITY, &entropy_tl5x_trng_api);
+DEVICE_DT_INST_DEFINE(0, entropy_tl523x_trng_init, NULL, NULL, NULL, PRE_KERNEL_1,
+		      CONFIG_ENTROPY_INIT_PRIORITY, &entropy_tl523x_trng_api);

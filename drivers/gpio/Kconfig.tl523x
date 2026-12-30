@@ -1,0 +1,11 @@
+# Copyright (c) 2024 Telink Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+# Telink TL523X-series GPIO configuration options
+
+config GPIO_TELINK_TL523X
+	bool "Telink TL523X-series GPIO driver"
+	default y
+	depends on DT_HAS_TELINK_TL523X_GPIO_ENABLED
+	help
+	  Enables the TL523X-series GPIO driver.

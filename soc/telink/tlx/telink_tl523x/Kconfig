@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Telink Semiconductor
 # SPDX-License-Identifier: Apache-2.0
 
-config SOC_SERIES_RISCV_TELINK_TL5X
+config SOC_SERIES_RISCV_TELINK_TL523X
 	bool
 	select RISCV
 	select RISCV_ISA_RV32I
@@ -21,7 +21,7 @@ config SOC_SERIES_RISCV_TELINK_TL5X
 	imply XIP
 	select SOC_EARLY_INIT_HOOK
 
-if SOC_SERIES_RISCV_TELINK_TL5X
+if SOC_SERIES_RISCV_TELINK_TL523X
 
 config TELINK_TL523X_PMP
 	bool "Support Hardware Memory Protection"
@@ -85,17 +85,17 @@ config TELINK_TLX_MALLOC_FAILED_HOOK
 	help
 		This option stops SW execution when system heap allocation failed.
 
-config SOC_SERIES_RISCV_TELINK_TL5X_RETENTION
-	bool "Telink TL5X SoCs retention memory layout"
+config SOC_SERIES_RISCV_TELINK_TL523X_RETENTION
+	bool "Telink TL523X SoCs retention memory layout"
 	select SOC_SERIES_RISCV_TELINK_TLX_RETENTION
 	help
-		Telink TL5X SoCs retention memory layout
+		Telink TL523X SoCs retention memory layout
 
-config SOC_SERIES_RISCV_TELINK_TL5X_NON_RETENTION_RAM_CODE
-	bool "Telink TL5X SoCs non retention ram code"
-	depends on SOC_SERIES_RISCV_TELINK_TL5X_RETENTION
+config SOC_SERIES_RISCV_TELINK_TL523X_NON_RETENTION_RAM_CODE
+	bool "Telink TL523X SoCs non retention ram code"
+	depends on SOC_SERIES_RISCV_TELINK_TL523X_RETENTION
 	help
-		Place Telink TL5X SoCs ram code in non-retention area
+		Place Telink TL523X SoCs ram code in non-retention area
 		and restore this are after each retention.
 
 if BOOTLOADER_MCUBOOT || MCUBOOT
@@ -123,10 +123,10 @@ config COMPRESS_LZMA_DICTIONARY_SIZE
 
 config TELINK_TLX_MATTER_RETENTION_LAYOUT
 	bool "Support Matter retention layout"
-	depends on SOC_SERIES_RISCV_TELINK_TL5X_RETENTION
+	depends on SOC_SERIES_RISCV_TELINK_TL523X_RETENTION
 	help
 		This option enables support Matter retention layout
 
 endif # BOOTLOADER_MCUBOOT || MCUBOOT
 
-endif # SOC_SERIES_RISCV_TELINK_TL5X
+endif # SOC_SERIES_RISCV_TELINK_TL523X

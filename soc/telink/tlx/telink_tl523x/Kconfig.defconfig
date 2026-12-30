@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Telink Semiconductor
 # SPDX-License-Identifier: Apache-2.0
 
-if SOC_SERIES_RISCV_TELINK_TL5X
+if SOC_SERIES_RISCV_TELINK_TL523X
 
 config SYS_CLOCK_EXISTS
 	default y
@@ -106,4 +106,4 @@ DT_LABEL_Z_STORAGE := $(dt_nodelabel_path,storage_partition)
 config SETTINGS_NVS_SECTOR_COUNT
 	default $(shell,expr $(dt_node_reg_size_int,$(DT_LABEL_Z_STORAGE),0,K) / 4)
 
-endif # SOC_SERIES_RISCV_TELINK_TL5X
+endif # SOC_SERIES_RISCV_TELINK_TL523X

@@ -1,9 +1,9 @@
 # Copyright (c) 2025, Telink Semiconductor
 # SPDX-License-Identifier: Apache-2.0
 
-description: Telink TL5x-series RNG
+description: Telink TL523X-series RNG
 
-compatible: "telink,tl5x-trng"
+compatible: "telink,tl523x-trng"
 
 include: base.yaml
 
