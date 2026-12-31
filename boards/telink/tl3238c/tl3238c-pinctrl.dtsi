@@ -1,0 +1,22 @@
+/*
+ * Copyright (c) 2026 Telink Semiconductor
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/pinctrl/tl323x-pinctrl.h>
+
+&pinctrl {
+	/* Set pad-mul-sel register value.
+	 * Note: Pins functions below (pinmux = <...>) depend on this value.
+	 */
+	pad-mul-sel = <1>;
+
+	/* UART0: TX(PD1), RX(PA1) - CH343P USB-UART on C1T401A20 */
+	uart0_tx_pd1_default: uart0_tx_pd1_default {
+		pinmux = <TLX_PINMUX_SET(TLX_PORT_D, TLX_PIN_1, TL323X_FUNC_UART0_TX)>;
+	};
+	uart0_rx_pa1_default: uart0_rx_pa1_default {
+		pinmux = <TLX_PINMUX_SET(TLX_PORT_A, TLX_PIN_1, TL323X_FUNC_UART0_RTX_IO)>;
+	};
+};

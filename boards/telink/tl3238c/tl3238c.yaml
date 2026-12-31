@@ -1,0 +1,14 @@
+identifier: tl3238c/telink_tl3238x
+name: Telink TL3238C EVB
+type: mcu
+arch: riscv32
+toolchain:
+  - cross-compile
+  - zephyr
+ram: 160
+flash: 1024
+supported:
+  - gpio
+  - ble
+  - netif:openthread
+vendor: telink

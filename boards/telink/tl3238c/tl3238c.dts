@@ -1,0 +1,14 @@
+/*
+ * Copyright (c) 2026 Telink Semiconductor
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/dts-v1/;
+
+#include <telink/telink_tl3238x_qfn40.dtsi>
+#include "tl3238c-common.dtsi"
+
+/ {
+	model = "Telink TL3238C EVB";
+	compatible = "telink,tl3238c";
+};
