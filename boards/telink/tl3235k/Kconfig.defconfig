@@ -1,0 +1,32 @@
+# Copyright (c) 2026 Telink Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+if BOARD_TL3235K
+
+config SOC_FLASH_TELINK_TL323X
+	bool
+	default y if FLASH
+
+DT_CHOSEN_Z_CODE_PARTITION := zephyr,code-partition
+
+config FLASH_LOAD_OFFSET
+	hex
+	default $(dt_chosen_reg_addr_hex,$(DT_CHOSEN_Z_CODE_PARTITION)) if USE_DT_CODE_PARTITION
+
+if MCUBOOT
+
+config IMG_ERASE_PROGRESSIVELY
+	bool
+	default y
+
+config MCUBOOT_ACTION_HOOKS
+	bool
+	default y
+
+config IMG_BLOCK_BUF_SIZE
+	int
+	default 4096
+
+endif # MCUBOOT
+
+endif # BOARD_TL3235K

@@ -1,0 +1,15 @@
+identifier: tl3235k/telink_tl3235k
+name: Telink TL3235K EVB
+type: mcu
+arch: riscv32
+toolchain:
+  - cross-compile
+  - zephyr
+ram: 160
+flash: 2048
+supported:
+  - gpio
+  - i2c
+  - pwm
+  - spi
+vendor: telink
