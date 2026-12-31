@@ -11,6 +11,13 @@ config SOC_SERIES
 	default "telink_tl323x" if SOC_SERIES_RISCV_TELINK_TL323X
 
 config SOC
+	default "telink_tl3238x" if SOC_RISCV_TELINK_TL3238X
+	default "telink_tl3235d" if SOC_RISCV_TELINK_TL3235D
+	default "telink_tl3231d" if SOC_RISCV_TELINK_TL3231D
+	default "telink_tl3235k" if SOC_RISCV_TELINK_TL3235K
+	# Keep this one LAST: every TL323x part selects the symbol, so the
+	# per-part defaults above must win by coming first (see
+	# ../../Kconfig.soc). A stray default below this line still loses.
 	default "telink_tl3238x" if SOC_RISCV_TELINK_TL323X
 
 config NORMAL_MODE

@@ -28,11 +28,33 @@ config SOC_RISCV_TELINK_TL322X
 	help
 	  Telink TL322X
 
-config SOC_RISCV_TELINK_TL323X
-	bool "Telink TL323 SoC implementation"
+config SOC_RISCV_TELINK_TL3238X
+	bool "Telink TL3238X SoC implementation"
 	select SOC_SERIES_RISCV_TELINK_TL323X
+	select SOC_RISCV_TELINK_TL323X
 	help
-	  Telink TL323X
+	  Telink TL3238X
+
+config SOC_RISCV_TELINK_TL3235D
+	bool "Telink TL3235D SoC implementation"
+	select SOC_SERIES_RISCV_TELINK_TL323X
+	select SOC_RISCV_TELINK_TL323X
+	help
+	  Telink TL3235D
+
+config SOC_RISCV_TELINK_TL3231D
+	bool "Telink TL3231D SoC implementation"
+	select SOC_SERIES_RISCV_TELINK_TL323X
+	select SOC_RISCV_TELINK_TL323X
+	help
+	  Telink TL3231D
+
+config SOC_RISCV_TELINK_TL3235K
+	bool "Telink TL3235K SoC implementation"
+	select SOC_SERIES_RISCV_TELINK_TL323X
+	select SOC_RISCV_TELINK_TL323X
+	help
+	  Telink TL3235K
 
 config SOC_RISCV_TELINK_TL721X
 	bool "Telink TL721 SoC implementation"
@@ -47,6 +69,20 @@ config SOC_RISCV_TELINK_TL523X
 	  Telink TL523X
 
 endchoice
+
+# Series-wide switch: true for every TL323x part (TL3238X/TL3235D/TL3231D/TL3235K).
+# It lives OUTSIDE the choice on purpose: select has no effect on a choice member.
+# C code uses this symbol as "is a TL323x"; per-part decisions use
+# SOC_RISCV_TELINK_TL3238X / _TL3235D / _TL3231D / _TL3235K.
+# NOTE: the matching default line in telink_tl323x/Kconfig.soc MUST stay last,
+# otherwise CONFIG_SOC resolves to telink_tl3238x for every part.
+config SOC_RISCV_TELINK_TL323X
+	bool "Telink TL323 SoC implementation (legacy alias, whole TL323x series)"
+	select SOC_SERIES_RISCV_TELINK_TL323X
+	help
+	  TL323x series switch, selected by every TL323x part. Also the
+	  compatibility entry for out-of-tree boards that still write
+	  CONFIG_SOC_RISCV_TELINK_TL323X=y in their defconfig.
 
 config SOC_FAMILY_TELINK_TLX
 	bool
