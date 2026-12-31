@@ -20,8 +20,10 @@ jobs:
     - name: Setup Zephyr toolchain
       run: |
         mkdir ~/zephyr_sdk
-        wget -q -P ~/zephyr_sdk https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v"${ZEPHYR_SDK_VERSION}"/zephyr-sdk-"${ZEPHYR_SDK_VERSION}"_linux-x86_64.tar.xz
-        (cd ~/zephyr_sdk && wget -O - https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v"${ZEPHYR_SDK_VERSION}"/sha256.sum | shasum --check --ignore-missing)
+        wget -q -P ~/zephyr_sdk \
+          https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v"${ZEPHYR_SDK_VERSION}"/zephyr-sdk-"${ZEPHYR_SDK_VERSION}"_linux-x86_64.tar.xz
+        (cd ~/zephyr_sdk && wget -O - \
+          https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v"${ZEPHYR_SDK_VERSION}"/sha256.sum | shasum --check --ignore-missing)
         tar xf ~/zephyr_sdk/zephyr-sdk-"${ZEPHYR_SDK_VERSION}"_linux-x86_64.tar.xz -C ~/zephyr_sdk
         (cd ~/zephyr_sdk/zephyr-sdk-"${ZEPHYR_SDK_VERSION}" && ./setup.sh -t riscv64-zephyr-elf -c)
         rm -rf ~/zephyr_sdk/zephyr-sdk-"${ZEPHYR_SDK_VERSION}"_linux-x86_64.tar.xz
@@ -59,6 +61,13 @@ jobs:
       run: |
         cd ..
         west build -b tl3238x     -d build_hello_tl323x                       zephyr/samples/hello_world                    -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
+    - name: Build TL323x decoupled board variants (hello_world)
+      run: |
+        cd ..
+        for b in tl3238b tl3238c tl3235d/telink_tl3235d tl3235d/telink_tl3231d tl3235k tl323x tl323x_retention; do
+          west build -b "$b" -d "build_hello_${b//\//_}" zephyr/samples/hello_world -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+        done
 
     - name: Build TL323x samples/basic/button
       run: |
@@ -161,3 +170,177 @@ jobs:
       with:
         path: |
           telink_build_artifacts/*
+
+  static_checks:
+    runs-on: ubuntu-latest
+    name: Telink TL323x static checks
+    steps:
+    - name: Checkout Zephyr
+      uses: actions/checkout@v3
+      with:
+        ref: ${{ github.event.pull_request.head.sha }}
+        fetch-depth: 0
+
+    - name: Install dependencies
+      run: pip install pyyaml
+
+    - name: Board decoupling static checks
+      run: python3 .github/scripts/telink_board_checks.py
+
+  telink_board_matrix:
+    runs-on: ubuntu-latest
+    name: Telink TL3238B/C peripheral builds
+    needs: static_checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # C1T395A20 exposes GSPI on fixed pins (PE0/PE3/PE4 + CS PE5)
+          - board: tl3238b
+            spi: true
+          # C1T401A20 keeps I2C/GSPI/ADC/PWM on headers, not wired
+          - board: tl3238c
+            spi: false
+    env:
+      ZEPHYR_SDK_VERSION: 0.17.0
+      ZEPHYR_TOOLCHAIN_VARIANT: "zephyr"
+      ZEPHYR_SDK_INSTALL_DIR: "~/zephyr_sdk/zephyr-sdk-${ZEPHYR_SDK_VERSION}"
+    steps:
+
+    - name: Install dependencies
+      run: |
+        sudo apt update
+        sudo apt install -y --no-install-recommends libdigest-sha-perl cmake python3 ninja-build
+
+    - name: Setup Zephyr toolchain
+      run: |
+        mkdir ~/zephyr_sdk
+        wget -q -P ~/zephyr_sdk \
+          https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v"${ZEPHYR_SDK_VERSION}"/zephyr-sdk-"${ZEPHYR_SDK_VERSION}"_linux-x86_64.tar.xz
+        (cd ~/zephyr_sdk && wget -O - \
+          https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v"${ZEPHYR_SDK_VERSION}"/sha256.sum | shasum --check --ignore-missing)
+        tar xf ~/zephyr_sdk/zephyr-sdk-"${ZEPHYR_SDK_VERSION}"_linux-x86_64.tar.xz -C ~/zephyr_sdk
+        (cd ~/zephyr_sdk/zephyr-sdk-"${ZEPHYR_SDK_VERSION}" && ./setup.sh -t riscv64-zephyr-elf -c)
+        rm -rf ~/zephyr_sdk/zephyr-sdk-"${ZEPHYR_SDK_VERSION}"_linux-x86_64.tar.xz
+
+    - name: Checkout Zephyr
+      uses: actions/checkout@v3
+      with:
+        ref: ${{ github.event.pull_request.head.sha }}
+        fetch-depth: 0
+
+    - name: West setup
+      run: |
+        pip install west
+        cd ..
+        # checkout dir is "tl_zephyr", but west and build paths expect "zephyr"
+        ln -sf tl_zephyr zephyr
+        west init -l zephyr
+        west update
+        west zephyr-export
+        pip install -r zephyr/scripts/requirements.txt
+
+    - name: Download and extract TL323X firmware binaries
+      run: |
+        wget -q https://doc.telink-semi.cn/Zephyr/binaries/public/tl323x_fw/TL323X_FW.zip -O /tmp/TL323X_FW.zip
+        unzip -q /tmp/TL323X_FW.zip -d ${{ github.workspace }}
+        ls -la ${{ github.workspace }}/TL323X_FW/
+        rm -f /tmp/TL323X_FW.zip
+
+    - name: Build hello_world (UART / flash / linker)
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_hello_${{ matrix.board }} \
+          zephyr/samples/hello_world -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
+    - name: Build button (GPIO / pinctrl)
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_button_${{ matrix.board }} \
+          zephyr/samples/basic/button -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
+    - name: Build watchdog (WDT)
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_wdt_${{ matrix.board }} \
+          zephyr/samples/drivers/watchdog -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
+    - name: Build hwinfo test (SoC / unique ID)
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_hwinfo_${{ matrix.board }} \
+          zephyr/tests/drivers/hwinfo/api -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
+    - name: Build blinky (LED / GPIO output)
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_blinky_${{ matrix.board }} \
+          zephyr/samples/basic/blinky -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
+    - name: Build entropy test (TRNG)
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_entropy_${{ matrix.board }} \
+          zephyr/tests/drivers/entropy/api -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
+    - name: Build flash test (internal flash)
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_flash_${{ matrix.board }} \
+          zephyr/tests/drivers/flash/common -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
+    - name: Build SPI driver (GSPI, TL3238B only)
+      if: matrix.spi
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_spi_${{ matrix.board }} \
+          zephyr/samples/hello_world -- \
+          -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y -DCONFIG_SPI=y
+
+    - name: Build Bluetooth peripheral_ht (BLE)
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_ble_${{ matrix.board }} \
+          zephyr/samples/bluetooth/peripheral_ht -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+
+    - name: Build OpenThread CLI (802.15.4 + BLE)
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_ot_${{ matrix.board }} \
+          zephyr/samples/net/openthread/cli -- \
+          -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y -DOVERLAY_CONFIG=configs/mtd.conf
+
+    - name: Build MCUboot (SBOOT offset / partitions)
+      run: |
+        cd ..
+        west build -b ${{ matrix.board }} -d build_boot_${{ matrix.board }} \
+          bootloader/mcuboot/boot/zephyr -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y \
+          -DCONFIG_MCUBOOT_START_OFFSET=0x5000 -DCONFIG_TELINK_MCUBOOT_STARTUP=y
+        grep -q "CONFIG_MCUBOOT_START_OFFSET=0x5000" build_boot_${{ matrix.board }}/zephyr/.config
+
+    - name: Assert peripheral drivers are linked
+      # 每个已 enable 的 DT 节点都必须有一个构建 + 一个 map 符号：
+      #   leds/keys -> gpio, wdt -> wdt, trng0 -> entropy, flash -> soc_flash,
+      #   bt_hci -> hci, ieee802154 -> 802154, hwinfo -> SoC, uart0 -> hello_world
+      run: |
+        cd ..
+        for pair in "build_button_${{ matrix.board }}:gpio_tl323x" \
+                    "build_blinky_${{ matrix.board }}:gpio_tl323x" \
+                    "build_wdt_${{ matrix.board }}:wdt_tl323x" \
+                    "build_hwinfo_${{ matrix.board }}:hwinfo_tl323x" \
+                    "build_entropy_${{ matrix.board }}:entropy_tl323x_trng" \
+                    "build_flash_${{ matrix.board }}:soc_flash_tl323x" \
+                    "build_ble_${{ matrix.board }}:hci_tlx" \
+                    "build_ot_${{ matrix.board }}:ieee802154_tlx"; do
+          dir="${pair%%:*}"
+          sym="${pair##*:}"
+          grep -q "$sym" "$dir/zephyr/zephyr.map" || {
+            echo "missing $sym in $dir/zephyr/zephyr.map"; exit 1; }
+        done
+
+    - name: Assert SPI driver is linked (TL3238B only)
+      if: matrix.spi
+      run: |
+        cd ..
+        grep -q "spi_tl323x" build_spi_${{ matrix.board }}/zephyr/zephyr.map || {
+          echo "missing spi_tl323x in build_spi_${{ matrix.board }}"; exit 1; }
