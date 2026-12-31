@@ -1,0 +1,61 @@
+/*
+ * Copyright (c) 2026 Telink Semiconductor
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * TL3231D target: 512 KB internal flash, 96 KB SRAM.
+ * The 96 KB SRAM is modelled as a single region; the non-retention
+ * split is pending datasheet v0.8.3 confirmation.
+ */
+
+/dts-v1/;
+
+#include <telink/telink_tl3235d_qfn38.dtsi>
+#include "tl3235d-common.dtsi"
+
+/ {
+	model = "Telink TL3235D EVB";
+	compatible = "telink,tl3235d";
+};
+
+&ram_ilm {
+	reg = <0x00068000 0x00010000>;
+};
+
+&ram_ilm_non_retention {
+	reg = <0x00078000 0x00008000>;
+};
+
+&flash {
+	reg = <0x20000000 0x080000>;
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+			boot_partition: partition@0 {
+				label = "mcuboot";
+				reg = <0x00000000 0x20000>;
+			};
+			slot0_partition: partition@20000 {
+				label = "image-0";
+				reg = <0x20000 0x28000>;
+			};
+			slot1_partition: partition@48000 {
+				label = "image-1";
+				reg = <0x48000 0x28000>;
+			};
+			scratch_partition: partition@70000 {
+				label = "image-scratch";
+				reg = <0x70000 0x4000>;
+			};
+			storage_partition: partition@74000 {
+				label = "storage";
+				reg = <0x74000 0x0000a000>;
+			};
+			vendor_partition: partition@7e000 {
+				label = "vendor-data";
+				reg = <0x7e000 0x2000>;
+			};
+	};
+};
