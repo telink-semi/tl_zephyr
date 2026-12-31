@@ -1,4 +1,4 @@
-identifier: tl3238x_retention
+identifier: tl3238x_retention/telink_tl3238x
 name: Telink TL3238_RETENTION
 type: mcu
 arch: riscv32
@@ -6,7 +6,7 @@ toolchain:
   - cross-compile
   - zephyr
 ram: 160
-flash: 1024
+flash: 2048
 supported:
   - gpio
   - i2c
