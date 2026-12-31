@@ -1,10 +1,10 @@
 boards:
-- name: tl3238x
+- name: tl323x
   vendor: telink
   socs:
   - name: telink_tl3238x
 
-- name: tl3238x_retention
+- name: tl323x_retention
   vendor: telink
   socs:
   - name: telink_tl3238x

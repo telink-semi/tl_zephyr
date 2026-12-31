@@ -1,7 +1,7 @@
-.. _tl3238x:
+.. _tl323x:
 
-Telink TL3238X
-#####################
+Telink TL3238X (legacy alias)
+#############################################
 
 Overview
 ********
@@ -24,7 +24,7 @@ The TL3238X SoC integrates a powerful 32-bit RISC-V MCU, DSP, 2.4 GHz ISM Radio,
 including 160 KB retention feature SRAM, external Flash memory, 12-bit AUX ADC, PWM, flexible
 IO interfaces, and other peripheral blocks required for advanced IoTapplications.
 
-.. figure:: img/tl3238_block_diagram.png
+.. figure:: img/tl3238x_block_diagram.png
      :align: center
      :alt: TL3238X_SOC
 
