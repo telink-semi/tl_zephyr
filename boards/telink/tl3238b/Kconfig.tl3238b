@@ -1,0 +1,6 @@
+# Copyright (c) 2026 Telink Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+config BOARD_TL3238B
+	help
+		Telink TL3238B EVB (QFN52, C1T395A20)
