@@ -1,0 +1,43 @@
+/*
+ * Copyright (c) 2026 Telink Semiconductor
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * TL3231x QFN38 package (TL3235D EVB, C1T396A20; pin-to-pin with TL3235D).
+ * 26 GPIO bonded. Reserved ranges come from datasheet v0.8.3 Table 1-12/1-16.
+ */
+
+#include <telink/telink_tl323x.dtsi>
+
+&gpioa {
+	status = "okay";
+	ngpios = <8>;
+	gpio-reserved-ranges = <0 1>, <5 2>;
+};
+
+&gpiob {
+	status = "okay";
+	ngpios = <8>;
+	gpio-reserved-ranges = <1 3>;
+};
+
+&gpioc {
+	status = "okay";
+	ngpios = <8>;
+	gpio-reserved-ranges = <4 4>;
+};
+
+&gpiod {
+	status = "okay";
+	ngpios = <8>;
+	gpio-reserved-ranges = <1 1>;
+};
+
+&gpioe {
+	status = "okay";
+	ngpios = <8>;
+	gpio-reserved-ranges = <5 3>;
+};
+
+&gpiof {
+	status = "disabled";
+};

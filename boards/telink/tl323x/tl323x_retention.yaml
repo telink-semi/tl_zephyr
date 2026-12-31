@@ -1,0 +1,16 @@
+identifier: tl323x_retention/telink_tl3238x
+name: Telink TL3238_RETENTION (legacy alias)
+type: mcu
+arch: riscv32
+toolchain:
+  - cross-compile
+  - zephyr
+ram: 160
+flash: 1024
+supported:
+  - gpio
+  - i2c
+  - pwm
+  - spi
+  - netif:openthread
+vendor: telink

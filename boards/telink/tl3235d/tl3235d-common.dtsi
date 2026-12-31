@@ -1,0 +1,121 @@
+/*
+ * Copyright (c) 2026 Telink Semiconductor
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Common board description for the Telink TL3235D EVB (C1T396A20).
+ * Pin assignments verified against the C1T396A20 schematic V1.0.
+ */
+
+#include "tl3235d-pinctrl.dtsi"
+
+/ {
+	aliases {
+		led0 = &led_white;
+		led1 = &led_green;
+		led2 = &led_red;
+		led3 = &led_blue;
+		sw0 = &key_1;
+		sw1 = &key_2;
+		sw2 = &key_3;
+		sw3 = &key_4;
+		watchdog0 = &wdt;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led_white: led_0 {
+			gpios = <&gpioc 0 GPIO_ACTIVE_HIGH>;
+			label = "LED White";
+		};
+
+		led_green: led_1 {
+			gpios = <&gpioc 1 GPIO_ACTIVE_HIGH>;
+			label = "LED Green";
+		};
+
+		led_red: led_2 {
+			gpios = <&gpioc 2 GPIO_ACTIVE_HIGH>;
+			label = "LED Red";
+		};
+
+		led_blue: led_3 {
+			gpios = <&gpioc 3 GPIO_ACTIVE_HIGH>;
+			label = "LED Blue";
+		};
+	};
+
+	keys {
+		compatible = "gpio-keys";
+
+		key_1: button_1 {
+			label = "User KEY1";
+			gpios = <&gpioe 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+
+		key_2: button_2 {
+			label = "User KEY2";
+			gpios = <&gpioe 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+
+		key_3: button_3 {
+			label = "User KEY3";
+			gpios = <&gpioe 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+
+		key_4: button_4 {
+			label = "User KEY4";
+			gpios = <&gpioe 3 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		};
+	};
+
+	chosen {
+		zephyr,console = &uart0;
+		zephyr,shell-uart = &uart0;
+		zephyr,sram = &ram_ilm;
+		zephyr,flash = &flash;
+		zephyr,flash-controller = &flash_mspi;
+		zephyr,entropy = &trng0;
+		zephyr,code-partition = &slot0_partition;
+	};
+};
+
+&cpu0 {
+	clock-frequency = <48000000>;
+};
+
+&gpioa {
+	interrupts = <39 1>;
+};
+
+&gpiob {
+	interrupts = <35 1>;
+};
+
+&gpioc {
+	interrupts = <34 1>;
+};
+
+&gpiod {
+	interrupts = <38 1>;
+};
+
+&gpioe {
+	interrupts = <36 1>;
+};
+
+&uart0 {
+	status = "okay";
+	current-speed = <115200>;
+	pinctrl-0 = <&uart0_tx_pa2_default &uart0_rx_pa1_default>;
+	pinctrl-names = "default";
+};
+
+&trng0 {
+	status = "okay";
+};
+
+&wdt {
+	status = "okay";
+};

@@ -1,0 +1,33 @@
+/*
+ * Copyright (c) 2026 Telink Semiconductor
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/pinctrl/tl323x-pinctrl.h>
+
+&pinctrl {
+	/* Set pad-mul-sel register value.
+	 * Note: Pins functions below (pinmux = <...>) depend on this value.
+	 */
+	pad-mul-sel = <1>;
+
+	/* UART0: TX(PD1), RX(PA1) - CH343P USB-UART on C1T395A20 */
+	uart0_tx_pd1_default: uart0_tx_pd1_default {
+		pinmux = <TLX_PINMUX_SET(TLX_PORT_D, TLX_PIN_1, TL323X_FUNC_UART0_TX)>;
+	};
+	uart0_rx_pa1_default: uart0_rx_pa1_default {
+		pinmux = <TLX_PINMUX_SET(TLX_PORT_A, TLX_PIN_1, TL323X_FUNC_UART0_RTX_IO)>;
+	};
+
+	/* GSPI on C1T395A20 p5: CLK(PE0), MISO(PE3), MOSI(PE4), CS(PE5, GPIO) */
+	gspi_clk_pe0_default: gspi_clk_pe0_default {
+		pinmux = <TLX_PINMUX_SET(TLX_PORT_E, TLX_PIN_0, TL323X_FUNC_GSPI_CK_IO)>;
+	};
+	gspi_miso_pe3_default: gspi_miso_pe3_default {
+		pinmux = <TLX_PINMUX_SET(TLX_PORT_E, TLX_PIN_3, TL323X_FUNC_GSPI_MISO_IO)>;
+	};
+	gspi_mosi_pe4_default: gspi_mosi_pe4_default {
+		pinmux = <TLX_PINMUX_SET(TLX_PORT_E, TLX_PIN_4, TL323X_FUNC_GSPI_MOSI_IO)>;
+	};
+};

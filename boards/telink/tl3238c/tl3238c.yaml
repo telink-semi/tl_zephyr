@@ -1,5 +1,5 @@
-identifier: tl3238x
-name: Telink TL3238X
+identifier: tl3238c/telink_tl3238x
+name: Telink TL3238C EVB
 type: mcu
 arch: riscv32
 toolchain:
@@ -9,8 +9,6 @@ ram: 160
 flash: 1024
 supported:
   - gpio
-  - i2c
-  - pwm
-  - spi
+  - ble
   - netif:openthread
 vendor: telink

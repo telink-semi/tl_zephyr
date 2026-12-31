@@ -1,0 +1,6 @@
+board:
+  name: tl3238c
+  full_name: Telink TL3238C EVB
+  vendor: telink
+  socs:
+  - name: telink_tl3238x

@@ -13,6 +13,9 @@ family:
       - name: telink_tl323x
         socs:
           - name: telink_tl3238x
+          - name: telink_tl3235d
+          - name: telink_tl3231d
+          - name: telink_tl3235k
       - name: telink_tl721x
         socs:
           - name: telink_tl7218x

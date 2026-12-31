@@ -1,0 +1,38 @@
+/*
+ * Copyright (c) 2026 Telink Semiconductor
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * TL3238x QFN52 package (TL3238B EVB, C1T395A20).
+ * PA-PE are fully bonded (40 GPIO); PF is not bonded.
+ */
+
+#include <telink/telink_tl323x.dtsi>
+
+&gpioa {
+	status = "okay";
+	ngpios = <8>;
+};
+
+&gpiob {
+	status = "okay";
+	ngpios = <8>;
+};
+
+&gpioc {
+	status = "okay";
+	ngpios = <8>;
+};
+
+&gpiod {
+	status = "okay";
+	ngpios = <8>;
+};
+
+&gpioe {
+	status = "okay";
+	ngpios = <8>;
+};
+
+&gpiof {
+	status = "disabled";
+};

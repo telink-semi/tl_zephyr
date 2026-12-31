@@ -1,0 +1,6 @@
+board:
+  name: tl3235k
+  full_name: Telink TL3235K EVB
+  vendor: telink
+  socs:
+  - name: telink_tl3235k

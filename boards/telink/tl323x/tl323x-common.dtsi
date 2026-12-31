@@ -8,7 +8,7 @@
 
 #include <freq.h>
 #include <telink/telink_tl323x.dtsi>
-#include "tl3238x-pinctrl.dtsi"
+#include "tl323x-pinctrl.dtsi"
 
 / {
 	model = "telink,tl323x";

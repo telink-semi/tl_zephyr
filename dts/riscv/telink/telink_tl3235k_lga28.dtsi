@@ -1,0 +1,43 @@
+/*
+ * Copyright (c) 2026 Telink Semiconductor
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * TL3235K LGA28 package (C1T448A20 EVB).
+ * 17 GPIO bonded. Reserved ranges come from datasheet v0.8.3 Table 1-14.
+ */
+
+#include <telink/telink_tl323x.dtsi>
+
+&gpioa {
+	status = "okay";
+	ngpios = <8>;
+	gpio-reserved-ranges = <1 1>, <3 2>;
+};
+
+&gpiob {
+	status = "okay";
+	ngpios = <8>;
+	gpio-reserved-ranges = <0 6>;
+};
+
+&gpioc {
+	status = "okay";
+	ngpios = <8>;
+	gpio-reserved-ranges = <0 2>, <4 4>;
+};
+
+&gpiod {
+	status = "okay";
+	ngpios = <8>;
+	gpio-reserved-ranges = <0 5>, <6 2>;
+};
+
+&gpioe {
+	status = "okay";
+	ngpios = <8>;
+	gpio-reserved-ranges = <5 1>;
+};
+
+&gpiof {
+	status = "disabled";
+};
